@@ -1,0 +1,153 @@
+/** Runs on the web server only: holds the Paystack secret key. Import it only from server functions and API routes. */
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
+
+const secret = () => process.env.PAYSTACK_SECRET_KEY ?? "";
+const serverToken = () => process.env.PAYMENTS_SERVER_TOKEN ?? "";
+const base = () => process.env.PAYSTACK_BASE_URL ?? "https://api.paystack.co";
+
+export type PaymentMode = "off" | "test" | "live";
+export function mode(): PaymentMode {
+  if (!serverToken()) return "off";
+  return secret().startsWith("sk_live_") ? "live" : secret().startsWith("sk_test_") ? "test" : "off";
+}
+
+/** Paystack answered and said no. Anything else (timeout, 5xx) means we don't know what happened. */
+export class PaystackRefusal extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+async function paystack(path: string, body?: unknown): Promise<any> {
+  const response = await fetch(base() + path, {
+    method: body ? "POST" : "GET",
+    headers: { Authorization: `Bearer ${secret()}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(20_000),
+  });
+  const json = await response.json().catch(() => null);
+  if (response.ok && json?.status) return json;
+  if (response.status >= 400 && response.status < 500 && ![401, 408, 429].includes(response.status))
+    throw new PaystackRefusal(json?.message ?? "Paystack refused the request", response.status);
+  throw new Error(`Paystack ${response.status}: ${json?.message ?? "no answer"}`);
+}
+
+/** Supabase as this user, or with no user for the server_* functions. */
+export const database = (accessToken?: string) =>
+  createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {},
+  });
+async function rpc<T>(db: ReturnType<typeof database>, fn: string, args: Record<string, unknown>): Promise<T> {
+  const { data, error } = await db.rpc(fn, args);
+  if (error) throw error;
+  return data as T;
+}
+
+/* ---------- Payments ---------- */
+
+export const isReference = (value: unknown): value is string => typeof value === "string" && /^PAY-[A-Z0-9]{16}$/.test(value);
+
+/** Ask Paystack what happened to a payment and record the answer. Never trusts the browser or a webhook body. */
+export async function settle(reference: string): Promise<string> {
+  let data: any;
+  try {
+    ({ data } = await paystack(`/transaction/verify/${reference}`));
+  } catch (error) {
+    if (!(error instanceof PaystackRefusal)) throw error;
+    data = { status: "failed" }; // Paystack has no such transaction, so it was never paid.
+  }
+  if (data.reference && data.reference !== reference) throw new Error("Paystack answered about a different payment");
+  return rpc<string>(database(), "server_settle", {
+    p_token: serverToken(), p_reference: reference, p_status: data.status, p_kobo: data.amount ?? null, p_currency: data.currency ?? null, p_channel: data.channel ?? null,
+  });
+}
+
+export async function start(accessToken: string, orderId: string, origin: string): Promise<{ paid: true } | { url: string }> {
+  const db = database(accessToken);
+  // An earlier attempt may have gone through without us hearing. Check before taking money again.
+  const { data: earlier, error } = await db.from("payments").select("reference").eq("order_id", orderId).in("status", ["Pending", "Failed"]);
+  if (error) throw error;
+  for (const { reference } of earlier) if ((await settle(reference)) === "Paid") return { paid: true };
+  const payment = await rpc<{ reference: string; amount: number; email: string }>(db, "start_payment", { p_order: orderId, p_mode: mode() });
+  const { data } = await paystack("/transaction/initialize", {
+    email: payment.email, amount: payment.amount * 100, currency: "NGN", reference: payment.reference, callback_url: `${origin}/payment`,
+    metadata: { order_id: orderId, cancel_action: `${origin}/dashboard?order=${encodeURIComponent(orderId)}` },
+  });
+  return { url: data.authorization_url };
+}
+
+/* ---------- Refunds ---------- */
+
+interface RefundJob { id: string; payment: string; amount: number }
+const record = (id: string, status: string) => rpc<string>(database(), "server_record_refund", { p_token: serverToken(), p_refund: id, p_status: status });
+async function lookUp(id: string): Promise<string | null> {
+  const { data } = await paystack(`/refund?reference=${id}`);
+  return data.find((r: any) => r.reference === id)?.status ?? null;
+}
+/** Our refund id is Paystack's refund reference, which it accepts only once: repeating this can't refund twice. */
+async function send(job: RefundJob): Promise<{ status: string; reason?: string }> {
+  try {
+    const { data } = await paystack("/refund", { transaction: job.payment, amount: job.amount * 100, reference: job.id });
+    return { status: await record(job.id, data.status) };
+  } catch (error) {
+    if (!(error instanceof PaystackRefusal)) return { status: "Processing", reason: "Paystack didn’t answer. Use “Check with Paystack” in a minute." };
+    if (error.status === 409) return { status: await record(job.id, (await lookUp(job.id)) ?? "pending") };
+    return { status: await record(job.id, "failed"), reason: error.message };
+  }
+}
+export async function refund(accessToken: string, target: { itemId?: string; payment?: string; refundId?: string; note?: string }) {
+  const db = database(accessToken);
+  if (target.refundId) {
+    const job = await rpc<RefundJob>(db, "admin_retry_refund", { p_refund: target.refundId });
+    const known = await lookUp(job.id);
+    return known ? { status: await record(job.id, known) } : send(job);
+  }
+  return send(await rpc<RefundJob>(db, "admin_start_refund", { p_item: target.itemId ?? null, p_payment: target.payment ?? null, p_note: target.note ?? "" }));
+}
+async function refreshRefunds(payment: string) {
+  for (const id of await rpc<string[]>(database(), "server_open_refunds", { p_token: serverToken(), p_payment: payment })) {
+    const status = await lookUp(id);
+    if (status) await record(id, status);
+  }
+}
+
+/* ---------- Bank accounts ---------- */
+
+export interface Bank { code: string; name: string }
+let banks: { at: number; list: Bank[] } | undefined;
+export async function listBanks(): Promise<Bank[]> {
+  if (banks && Date.now() - banks.at < 86_400_000) return banks.list;
+  const found = new Map<string, string>();
+  let next: string | null = "";
+  for (let page = 0; next !== null && page < 20; page++) {
+    const answer: any = await paystack(`/bank?country=nigeria&currency=NGN&use_cursor=true&perPage=100${next ? `&next=${encodeURIComponent(next)}` : ""}`);
+    for (const b of answer.data) if (b.active !== false && !b.is_deleted) found.set(b.code, b.name);
+    next = answer.meta?.next ?? null;
+  }
+  const list = [...found].map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name));
+  banks = { at: Date.now(), list };
+  return list;
+}
+export async function saveBank(accessToken: string, code: string, number: string): Promise<string> {
+  const db = database(accessToken);
+  const { data: user } = await db.auth.getUser(accessToken);
+  if (!user.user) throw Object.assign(new Error("Sign in to continue."), { code: "P0001" });
+  const bank = (await listBanks()).find((b) => b.code === code);
+  if (!bank) throw new PaystackRefusal("Choose a bank from the list.", 422);
+  const { data } = await paystack(`/bank/resolve?account_number=${number}&bank_code=${encodeURIComponent(code)}`);
+  await rpc(db, "save_bank_account", { p_token: serverToken(), p_bank_code: code, p_bank_name: bank.name, p_number: number, p_account_name: data.account_name });
+  return data.account_name;
+}
+
+/* ---------- Webhook ---------- */
+
+export async function webhook(request: Request): Promise<Response> {
+  const body = await request.text();
+  const expected = Buffer.from(createHmac("sha512", secret()).update(body).digest("hex"));
+  const given = Buffer.from(request.headers.get("x-paystack-signature") ?? "");
+  if (mode() === "off" || expected.length !== given.length || !timingSafeEqual(expected, given)) return new Response("Bad signature", { status: 401 });
+  const event = JSON.parse(body);
+  // If any of this throws we answer 500 and Paystack sends the event again later.
+  if (event.event === "charge.success" && isReference(event.data?.reference)) await settle(event.data.reference);
+  else if (String(event.event).startsWith("refund.") && isReference(event.data?.transaction_reference)) await refreshRefunds(event.data.transaction_reference);
+  return new Response("ok");
+}

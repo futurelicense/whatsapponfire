@@ -1,0 +1,60 @@
+# WhatsAppOnFire
+
+TanStack Start (React) frontend with a Supabase backend for the WhatsApp advertising, UGC and audience marketplace.
+Buyers pay through Paystack. Partners are paid by bank transfer, recorded in the Admin Console.
+
+```sh
+npm install
+npm run dev          # http://localhost:3000
+npm run typecheck
+npm test             # database rules and permissions; every test is rolled back
+npm run build && npm start
+```
+
+## Setup
+
+`.env.local` (never commit it):
+
+```
+VITE_SUPABASE_URL=
+VITE_SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_DB_HOST=        # session pooler host
+SUPABASE_DB_USER=        # postgres.<project ref>
+SUPABASE_DB_PASSWORD=    # used by scripts and tests only
+PAYSTACK_SECRET_KEY=     # sk_test_… or sk_live_…
+PAYMENTS_SERVER_TOKEN=   # written by `npm run db:payments-key`
+```
+
+To host the app, set the two `VITE_` values, `PAYSTACK_SECRET_KEY`, `PAYMENTS_SERVER_TOKEN` and `SITE_URL` (for example
+`https://example.com`). Never give `PAYSTACK_SECRET_KEY` or `PAYMENTS_SERVER_TOKEN` a `VITE_` name: that would publish them.
+Without a Paystack key, the app works but nobody can pay.
+
+```sh
+npm run db:migrate                            # apply new files in supabase/migrations
+npm run db:payments-key                       # once, lets the web server record payments
+npm run db:make-admin -- someone@example.com  # after that person has signed up
+```
+
+In Supabase > Authentication: set up custom SMTP (the built-in sender is for testing only), and set the Site URL and
+redirect URLs to the deployed address, including `/reset`.
+
+## Payments
+
+In Paystack > Settings > API Keys & Webhooks, set the webhook URL to `https://<your site>/api/paystack/webhook`. It confirms
+payments when a buyer closes the tab early. Paystack can't reach localhost, where orders are confirmed when the buyer returns.
+
+- An order starts as "Awaiting payment". Partners see it only once Paystack confirms the exact amount.
+- A second payment for one order is marked "Duplicate", and an unexpected amount "Review". An admin refunds those under Payments & refunds.
+- Refunds go through Paystack: open the item under its orders tab and choose "Cancel and refund".
+- Payouts are manual: approve, send the bank transfer, then record its reference.
+- With a live key, sample profiles can't be bought. Delete or reject them before launch.
+
+`PAYSTACK_BASE_URL` points the server at a stand-in for testing.
+
+## How it fits together
+
+- `supabase/migrations/`: tables, row level security, and one function per action. The database decides prices, balances and permissions; browsers can't write to tables.
+- `src/server/paystack.ts`: everything that talks to Paystack. `src/lib/payments.ts` is how the browser reaches it.
+- `src/lib/api.ts`: calls those functions.
+- `src/lib/store.ts`: one in-memory copy of what this user may see, reloaded when the database says a table changed.
+- `src/lib/domain.ts`: types and calculations for display.

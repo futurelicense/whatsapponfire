@@ -1,0 +1,27 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { PageHead, pageTitle } from "@/components/ui";
+import { useStore } from "@/lib/store";
+
+export const Route = createFileRoute("/privacy")({ head: () => pageTitle("Privacy & consent"), component: Privacy });
+
+function Privacy() {
+  const support = useStore((s) => s.settings.support);
+  return (
+    <>
+      <PageHead tag="Privacy & consent" title="Permission comes first.">What we store, and who can see it.</PageHead>
+      <div className="card">
+        <h3>How we handle information</h3>
+        <ul className="list">
+          <li>Your account details, cart, orders, applications, payout requests and messages are stored in our database, hosted by Supabase in Frankfurt, Germany.</li>
+          <li>Your name, email, mobile number and orders are visible to you and our admins. A partner you book sees your business name and campaign brief, not your email or number.</li>
+          <li>Approved partner profiles and public chat messages, including your nickname, are visible to everyone.</li>
+          <li>We don’t connect to WhatsApp, scrape contacts, validate numbers or send messages.</li>
+          <li>Audience campaigns require explicit opt-in to a named business and purpose. The sample CSV has placeholders only.</li>
+          <li>Payments are handled by Paystack. They receive your billing email and order amount, and you give your card details to them, not to us.</li>
+          <li>Partners’ bank details are visible only to them and our admins, and are used to send payouts.</li>
+        </ul>
+        {support && <p>To see, correct or delete your data, email {support}.</p>}
+      </div>
+    </>
+  );
+}
