@@ -1,13 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Loaded } from "@/components/RequireAccount";
 import { DataTable, pageTitle, SectionHead, Segmented, Stat, StatusChip } from "@/components/ui";
+import { QuestCard } from "@/components/quests";
 import { useUi } from "@/components/ui-provider";
 import { BankModal, WithdrawModal } from "@/components/wallet";
 import { Badge, Countdown, Leaderboard, PhotoPicker, PotMeter } from "@/components/whatsappers";
 import { joinWhatsappers } from "@/lib/api";
 import { BRAND } from "@/lib/catalog";
-import { currentAccount, level, myPayouts, myReferrals, myWallet, myWhatsapper, type Account, type Referral, type Whatsapper } from "@/lib/domain";
+import { currentAccount, level, myPayouts, myReferrals, myQuests, myWallet, myWhatsapper, openQuests, type Account, type Referral, type Whatsapper } from "@/lib/domain";
 import { count, date, money } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
@@ -51,6 +52,7 @@ function Page() {
           action={<Segmented label="Leaderboard period" options={[{ id: "round", label: "This round" }, { id: "all", label: "All time" }]} value={view} onChange={setView} />} />
         <Leaderboard leaders={leaders} me={account?.id ?? null} share={round && live ? round.left / round.pot : 0} />
         {!leaders.length && <div className="card empty gap"><h3>The podium is empty</h3><p>The first approved referral takes first place.</p></div>}
+        <Quests />
         {me && <History />}
         {board.recent.length > 0 && (
           <>
@@ -61,6 +63,17 @@ function Page() {
         <SectionHead title="How it works" sub="Simple, and the same for everyone." />
         <Steps />
       </Loaded>
+    </>
+  );
+}
+
+function Quests() {
+  const quests = useStore(openQuests), mine = useStore(myQuests);
+  if (!quests.length) return null;
+  return (
+    <>
+      <SectionHead title="Quests" sub="Pick a target, help a brand hit it, and earn into the same wallet." action={<Link className="button outline" to="/quests">{mine.length ? "My quests" : "See all quests"}</Link>} />
+      <div className="grid">{quests.slice(0, 3).map((q) => <QuestCard key={q.id} quest={q} />)}</div>
     </>
   );
 }
@@ -125,7 +138,7 @@ function Mine({ account, me }: { account: Account; me: Whatsapper }) {
         <Stat label="Your place" value={rank ? `#${rank}` : "–"} sub={round ? (rank ? "In this round" : "Not on the board yet") : "Starts with a round"} />
         <Stat label="Link opened by" value={count(me.clicks)} sub="People, not repeat visits" />
         <Stat label="Signed up" value={count(referrals.length)} sub="Through your link" />
-        <Stat label="Earned" value={money(wallet.earned)} sub={`${count(approved)} approved`} />
+        <Stat label="Earned" value={money(wallet.earned)} sub={`${count(approved)} approved referral${approved === 1 ? "" : "s"}, and quests`} />
       </div>
       {dialog === "bank" && <BankModal onClose={() => setDialog(null)} />}
       {dialog === "withdraw" && bank && <WithdrawModal bank={bank} available={wallet.available} least={least} source="whatsappers" onClose={() => setDialog(null)} />}

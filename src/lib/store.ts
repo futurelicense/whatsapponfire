@@ -112,6 +112,11 @@ const loaders = {
   whatsappers: async () => ({ whatsappers: (await all("whatsappers", "*", ["joined_at", "user_id"])).map((w) => ({ userId: w.user_id, code: w.code, clicks: w.clicks, joinedAt: ms(w.joined_at) })) }),
   referrals: async () => ({ referrals: (await all("referrals", "*", ["-joined_at", "id"])).map((r) => ({ id: r.id, referrerId: r.referrer_id, roundId: r.round_id, status: r.status, reward: r.reward, via: r.via, note: r.note, joinedAt: ms(r.joined_at), qualifiedAt: r.qualified_at ? ms(r.qualified_at) : null })) }),
   referral_details: async () => ({ referralDetails: (await all("referral_details", "*", ["referral_id"])).map((d) => ({ referralId: d.referral_id, userId: d.user_id, orderId: d.order_id, flag: d.flag })) }),
+  quests: async () => ({ quests: (await all("quests", "*", ["ends_at", "id"])).map((q) => ({ id: q.id, kind: q.kind, title: q.title, brand: q.brand, brief: q.brief, offer: q.offer, reward: q.reward, target: q.target, bonus: q.bonus, weeks: q.weeks, places: q.places, joined: q.joined, endsAt: ms(q.ends_at), status: q.status, createdAt: ms(q.created_at) })) }),
+  quest_times: async () => ({ questTimes: (await all("quest_times", "*", ["starts_at", "id"])).map((t) => ({ id: t.id, questId: t.quest_id, startsAt: ms(t.starts_at), capacity: t.capacity })) }),
+  quest_entries: async () => ({ questEntries: (await all("quest_entries", "*", ["-joined_at", "id"])).map((e) => ({ id: e.id, questId: e.quest_id, userId: e.user_id, code: e.code, clicks: e.clicks, joinedAt: ms(e.joined_at) })) }),
+  quest_results: async () => ({ questResults: (await all("quest_results", "*", ["-created_at", "id"])).map((r) => ({ id: r.id, entryId: r.entry_id, week: r.week, timeId: r.time_id, startsAt: r.starts_at ? ms(r.starts_at) : null, status: r.status, reward: r.reward, bonus: r.bonus, note: r.note, createdAt: ms(r.created_at) })) }),
+  quest_customers: async () => ({ questCustomers: (await all("quest_customers", "result_id, quest_id, name, phone, request, flag", ["result_id"])).map((c) => ({ resultId: c.result_id, questId: c.quest_id, name: c.name, phone: c.phone, request: c.request, flag: c.flag })) }),
   admin_log: async () => {
     const { data, error } = await supabase.from("admin_log").select("*").order("id", { ascending: false }).limit(300);
     if (error) throw error;
@@ -122,8 +127,8 @@ const loaders = {
   reports: async () => ({ reports: (await all("reports", "*", ["message_id", "user_id"])).map((r) => ({ messageId: r.message_id, userId: r.user_id })) }),
 } satisfies Record<string, () => Promise<Partial<AppState>>>;
 export type Table = keyof typeof loaders;
-const PUBLIC: Table[] = ["partners", "settings", "messages", "packages", "contact_packages", "whatsapper_board"];
-const PRIVATE: Table[] = ["profiles", "cart_lines", "orders", "order_items", "payouts", "payments", "refunds", "bank_accounts", "reports", "admin_log", "visitor_days", "reposters", "repost_campaigns", "reposts", "prospects", "prospect_contacts", "contact_access", "mentions", "affiliate_rounds", "whatsappers", "referrals", "referral_details"];
+const PUBLIC: Table[] = ["partners", "settings", "messages", "packages", "contact_packages", "whatsapper_board", "quests"];
+const PRIVATE: Table[] = ["profiles", "cart_lines", "orders", "order_items", "payouts", "payments", "refunds", "bank_accounts", "reports", "admin_log", "visitor_days", "reposters", "repost_campaigns", "reposts", "prospects", "prospect_contacts", "contact_access", "mentions", "affiliate_rounds", "whatsappers", "referrals", "referral_details", "quest_times", "quest_entries", "quest_results", "quest_customers"];
 
 /** Bumped when the user changes, so answers meant for the previous user are dropped. */
 let epoch = 0;
@@ -169,7 +174,7 @@ let sessionWork: Promise<void> | null = null;
 export function openSession(userId: string | null): Promise<void> {
   if (sessionWork && state.userId === userId && state.status !== "error") return sessionWork;
   epoch += 1;
-  set({ ...emptyState, partners: state.partners, settings: state.settings, messages: state.messages, packages: state.packages, contactPackages: state.contactPackages, board: state.board, userId });
+  set({ ...emptyState, partners: state.partners, settings: state.settings, messages: state.messages, packages: state.packages, contactPackages: state.contactPackages, board: state.board, quests: state.quests, userId });
   return (sessionWork = (async () => {
     const mine = epoch;
     privateChannels.forEach((c) => void supabase.removeChannel(c));

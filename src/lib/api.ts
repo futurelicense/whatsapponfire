@@ -1,6 +1,6 @@
 /** Every change the app can make. Each one is a database function that checks the rules itself. */
 import type { RoomId } from "./catalog";
-import type { ApplicationStatus, Brief, Campaign, ContactPackage, ItemStatus, Package, PayoutStatus, Repost, Role, Round, Selection, Settings } from "./domain";
+import type { ApplicationStatus, Brief, Campaign, ContactPackage, ItemStatus, Package, PayoutStatus, Quest, QuestResult, Repost, Role, Round, Selection, Settings } from "./domain";
 import { reload, type Table } from "./store";
 import { supabase } from "./supabase";
 
@@ -60,6 +60,12 @@ export const joinWhatsappers = () => call("join_whatsappers", {}, ["whatsappers"
 export const trackInvite = (code: string, visitor: string) => call<"closed" | "own" | "clicked">("track_invite", { p_code: code, p_visitor: visitor }, []);
 export const setMyPhoto = (path: string | null) => call("set_my_photo", { p_path: path }, ["profiles", "whatsapper_board", "messages"]);
 
+export const joinQuest = (quest: string) => call("join_quest", { p_quest: quest }, ["quests", "quest_entries", "whatsappers"]);
+export const leaveQuest = (entry: string) => call("leave_quest", { p_entry: entry }, ["quests", "quest_entries"]);
+export const trackQuest = (code: string, visitor: string) => call<"closed" | "own" | "clicked">("track_quest", { p_code: code, p_visitor: visitor }, []);
+export const questSignUp = (code: string, visitor: string, c: { name: string; phone: string; request: string; time: string | null; consent: boolean }) =>
+  call("quest_sign_up", { p_code: code, p_visitor: visitor, p_name: c.name, p_phone: c.phone, p_request: c.request, p_time: c.time, p_consent: c.consent }, []);
+
 export const setNick = (nick: string) => call("set_nick", { p_nick: nick }, ["profiles"]);
 export const postMessage = (room: RoomId, text: string) => call("post_message", { p_room: room, p_body: text }, ["messages"]);
 export const postGuestMessage = (room: RoomId, guest: string, name: string, text: string) => call("post_guest_message", { p_room: room, p_guest: guest, p_name: name, p_body: text }, ["messages"]);
@@ -90,6 +96,14 @@ export const admin = {
   decideReferrals: (ids: string[], approve: boolean, note = "") => adminCall("admin_decide_referrals", { p_ids: ids, p_approve: approve, p_note: note }, ["referrals", "whatsapper_board"]),
   reverseReferral: (id: string, note: string) => adminCall("admin_reverse_referral", { p_id: id, p_note: note }, ["referrals", "whatsapper_board"]),
   removeUserPhoto: (user: string) => adminCall("admin_remove_user_photo", { p_user: user }, ["profiles", "whatsapper_board", "messages"]),
+
+  saveQuest: (id: string | null, q: Omit<Quest, "id" | "joined" | "status" | "createdAt" | "endsAt"> & { endsAt: string }) => adminCall<string>("admin_save_quest", { p_id: id, p: q }, ["quests"]),
+  setQuestStatus: (id: string, status: "Live" | "Ended") => adminCall("admin_set_quest_status", { p_id: id, p_status: status }, ["quests"]),
+  deleteQuest: (id: string) => adminCall("admin_delete_quest", { p_id: id }, ["quests", "quest_times"]),
+  addQuestTimes: (quest: string, times: string[], capacity: number) => adminCall<number>("admin_add_quest_times", { p_quest: quest, p_times: times, p_capacity: capacity }, ["quest_times"]),
+  removeQuestTime: (time: string) => adminCall("admin_remove_quest_time", { p_time: time }, ["quest_times"]),
+  moveBooking: (result: string, time: string) => adminCall("admin_move_booking", { p_result: result, p_time: time }, ["quest_results"]),
+  decideQuestResults: (ids: string[], status: QuestResult["status"], note = "") => adminCall("admin_decide_quest_results", { p_ids: ids, p_status: status, p_note: note }, ["quest_results"]),
 
   setReposterStatus: (user: string, status: ApplicationStatus) => adminCall("admin_set_reposter_status", { p_user: user, p_status: status }, ["reposters"]),
   updateCampaign: (id: string, c: CampaignInput) => adminCall("admin_update_campaign", { p_campaign: id, p: c }, ["repost_campaigns"]),

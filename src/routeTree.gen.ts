@@ -22,6 +22,7 @@ import { Route as EarningsRouteImport } from './routes/earnings'
 import { Route as FireRouteImport } from './routes/fire'
 import { Route as PaymentRouteImport } from './routes/payment'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as QuestsRouteImport } from './routes/quests'
 import { Route as RepostRouteImport } from './routes/repost'
 import { Route as ReposterRouteImport } from './routes/reposter'
 import { Route as ResetRouteImport } from './routes/reset'
@@ -29,6 +30,7 @@ import { Route as ShoutoutsRouteImport } from './routes/shoutouts'
 import { Route as WhatsappAdsRouteImport } from './routes/whatsapp-ads'
 import { Route as WhatsappersRouteImport } from './routes/whatsappers'
 import { Route as CampaignIdRouteImport } from './routes/campaign.$id'
+import { Route as QCodeRouteImport } from './routes/q.$code'
 import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as WCodeRouteImport } from './routes/w.$code'
 import { Route as ApiPaystackWebhookRouteImport } from './routes/api/paystack/webhook'
@@ -98,6 +100,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuestsRoute = QuestsRouteImport.update({
+  id: '/quests',
+  path: '/quests',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RepostRoute = RepostRouteImport.update({
   id: '/repost',
   path: '/repost',
@@ -133,6 +140,11 @@ const CampaignIdRoute = CampaignIdRouteImport.update({
   path: '/campaign/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QCodeRoute = QCodeRouteImport.update({
+  id: '/q/$code',
+  path: '/q/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RCodeRoute = RCodeRouteImport.update({
   id: '/r/$code',
   path: '/r/$code',
@@ -163,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/fire': typeof FireRoute
   '/payment': typeof PaymentRoute
   '/privacy': typeof PrivacyRoute
+  '/quests': typeof QuestsRoute
   '/repost': typeof RepostRoute
   '/reposter': typeof ReposterRoute
   '/reset': typeof ResetRoute
@@ -170,6 +183,7 @@ export interface FileRoutesByFullPath {
   '/whatsapp-ads': typeof WhatsappAdsRoute
   '/whatsappers': typeof WhatsappersRoute
   '/campaign/$id': typeof CampaignIdRoute
+  '/q/$code': typeof QCodeRoute
   '/r/$code': typeof RCodeRoute
   '/w/$code': typeof WCodeRoute
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
@@ -188,6 +202,7 @@ export interface FileRoutesByTo {
   '/fire': typeof FireRoute
   '/payment': typeof PaymentRoute
   '/privacy': typeof PrivacyRoute
+  '/quests': typeof QuestsRoute
   '/repost': typeof RepostRoute
   '/reposter': typeof ReposterRoute
   '/reset': typeof ResetRoute
@@ -195,6 +210,7 @@ export interface FileRoutesByTo {
   '/whatsapp-ads': typeof WhatsappAdsRoute
   '/whatsappers': typeof WhatsappersRoute
   '/campaign/$id': typeof CampaignIdRoute
+  '/q/$code': typeof QCodeRoute
   '/r/$code': typeof RCodeRoute
   '/w/$code': typeof WCodeRoute
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
@@ -214,6 +230,7 @@ export interface FileRoutesById {
   '/fire': typeof FireRoute
   '/payment': typeof PaymentRoute
   '/privacy': typeof PrivacyRoute
+  '/quests': typeof QuestsRoute
   '/repost': typeof RepostRoute
   '/reposter': typeof ReposterRoute
   '/reset': typeof ResetRoute
@@ -221,6 +238,7 @@ export interface FileRoutesById {
   '/whatsapp-ads': typeof WhatsappAdsRoute
   '/whatsappers': typeof WhatsappersRoute
   '/campaign/$id': typeof CampaignIdRoute
+  '/q/$code': typeof QCodeRoute
   '/r/$code': typeof RCodeRoute
   '/w/$code': typeof WCodeRoute
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
@@ -241,6 +259,7 @@ export interface FileRouteTypes {
     | '/fire'
     | '/payment'
     | '/privacy'
+    | '/quests'
     | '/repost'
     | '/reposter'
     | '/reset'
@@ -248,6 +267,7 @@ export interface FileRouteTypes {
     | '/whatsapp-ads'
     | '/whatsappers'
     | '/campaign/$id'
+    | '/q/$code'
     | '/r/$code'
     | '/w/$code'
     | '/api/paystack/webhook'
@@ -266,6 +286,7 @@ export interface FileRouteTypes {
     | '/fire'
     | '/payment'
     | '/privacy'
+    | '/quests'
     | '/repost'
     | '/reposter'
     | '/reset'
@@ -273,6 +294,7 @@ export interface FileRouteTypes {
     | '/whatsapp-ads'
     | '/whatsappers'
     | '/campaign/$id'
+    | '/q/$code'
     | '/r/$code'
     | '/w/$code'
     | '/api/paystack/webhook'
@@ -291,6 +313,7 @@ export interface FileRouteTypes {
     | '/fire'
     | '/payment'
     | '/privacy'
+    | '/quests'
     | '/repost'
     | '/reposter'
     | '/reset'
@@ -298,6 +321,7 @@ export interface FileRouteTypes {
     | '/whatsapp-ads'
     | '/whatsappers'
     | '/campaign/$id'
+    | '/q/$code'
     | '/r/$code'
     | '/w/$code'
     | '/api/paystack/webhook'
@@ -317,6 +341,7 @@ export interface RootRouteChildren {
   FireRoute: typeof FireRoute
   PaymentRoute: typeof PaymentRoute
   PrivacyRoute: typeof PrivacyRoute
+  QuestsRoute: typeof QuestsRoute
   RepostRoute: typeof RepostRoute
   ReposterRoute: typeof ReposterRoute
   ResetRoute: typeof ResetRoute
@@ -324,6 +349,7 @@ export interface RootRouteChildren {
   WhatsappAdsRoute: typeof WhatsappAdsRoute
   WhatsappersRoute: typeof WhatsappersRoute
   CampaignIdRoute: typeof CampaignIdRoute
+  QCodeRoute: typeof QCodeRoute
   RCodeRoute: typeof RCodeRoute
   WCodeRoute: typeof WCodeRoute
   ApiPaystackWebhookRoute: typeof ApiPaystackWebhookRoute
@@ -422,6 +448,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/quests': {
+      id: '/quests'
+      path: '/quests'
+      fullPath: '/quests'
+      preLoaderRoute: typeof QuestsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/repost': {
       id: '/repost'
       path: '/repost'
@@ -471,6 +504,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CampaignIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/q/$code': {
+      id: '/q/$code'
+      path: '/q/$code'
+      fullPath: '/q/$code'
+      preLoaderRoute: typeof QCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/r/$code': {
       id: '/r/$code'
       path: '/r/$code'
@@ -509,6 +549,7 @@ const rootRouteChildren: RootRouteChildren = {
   FireRoute: FireRoute,
   PaymentRoute: PaymentRoute,
   PrivacyRoute: PrivacyRoute,
+  QuestsRoute: QuestsRoute,
   RepostRoute: RepostRoute,
   ReposterRoute: ReposterRoute,
   ResetRoute: ResetRoute,
@@ -516,6 +557,7 @@ const rootRouteChildren: RootRouteChildren = {
   WhatsappAdsRoute: WhatsappAdsRoute,
   WhatsappersRoute: WhatsappersRoute,
   CampaignIdRoute: CampaignIdRoute,
+  QCodeRoute: QCodeRoute,
   RCodeRoute: RCodeRoute,
   WCodeRoute: WCodeRoute,
   ApiPaystackWebhookRoute: ApiPaystackWebhookRoute,

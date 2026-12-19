@@ -1532,3 +1532,15 @@ img.message-avatar { object-fit: cover; }
 .drawer-section a:not(.active, :hover) { color: var(--text); }
 .heroart .heropot .button { min-height: 44px; padding: 10px; }
 @media (min-width: 821px) { .hero:has(.heropot .countdown) { min-height: 590px; } .heroart .heropot { left: 22px; right: 22px; bottom: 22px; } .heroart img { object-position: 50% 0; } }
+
+/* Quests */
+.questcard { display: flex; flex-direction: column; gap: 14px; }
+.questtop { display: flex; justify-content: space-between; align-items: start; }
+.questcard details, .questlist details { border-top: 1px solid var(--line); padding-top: 12px; }
+summary { cursor: pointer; font-weight: 650; }
+.questlist { display: grid; gap: 18px; }
+.slots { border: 0; margin: 0; padding: 0; min-width: 0; }
+.slots legend { padding: 0 0 6px; font-weight: 650; }
+.slotgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 10px; }
+.slotgrid button { min-height: 46px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--text); font-weight: 650; }
+.slotgrid button.selected { border-color: var(--green); background: #28422a; color: var(--green); }

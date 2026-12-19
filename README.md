@@ -70,6 +70,13 @@ person's first paid order (at or above the round's minimum) or first approved re
 into the WhatsApper's wallet once an admin approves it. A refund undoes it. The wallet is separate from partner earnings and has
 its own smallest withdrawal (Prices & settings). One level only: nobody earns from their referrals' referrals.
 
+## Quests
+
+Admins run these for brands (Admin > WhatsAppers > Quests). A quest has a target of orders, attended bookings or closed deals, a reward
+for each, a bonus for reaching the target, and a number of places. It can repeat weekly. WhatsAppers opt in at `/quests` and share
+`/q/<code>`, where customers order or pick a time. The admin passes customers to the brand, then confirms each result, which pays the
+WhatsAppers wallet. Booking and deal quests need times added before they can open. Times are in Lagos time.
+
 ## Installable app
 
 `public/manifest.webmanifest` and `public/sw.js` make the site installable. The service worker keeps only build files and an

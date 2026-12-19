@@ -1,6 +1,6 @@
 import { Link, useLoaderData, useLocation, useNavigate } from "@tanstack/react-router";
 import {
-  ChartColumn, Clapperboard, Download, Flame, Handshake, House, Megaphone, Menu, Repeat2, Share2, MessagesSquare, Settings, Trophy, ShieldCheck, ShoppingCart, Users, Wallet, X,
+  ChartColumn, Clapperboard, Download, Flame, Handshake, House, Megaphone, Menu, Repeat2, Share2, MessagesSquare, Settings, Trophy, ShieldCheck, ShoppingCart, Target, Users, Wallet, X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BRAND } from "@/lib/catalog";
@@ -38,6 +38,7 @@ const MENU = [
   ] },
   { title: "Earn", links: [
     { to: "/whatsappers", label: "WhatsAppers", icon: Trophy },
+    { to: "/quests", label: "Quests", icon: Target },
     { to: "/earn", label: "Become a partner", icon: Handshake },
     { to: "/reposter", label: "Get paid to repost", icon: Share2 },
   ] },
@@ -98,8 +99,8 @@ export function Shell({ children }: { children: ReactNode }) {
     toast("Signed out");
   }
 
-  // Prospects arriving from a repost see only the offer. Its form asks them to confirm their age.
-  if (path.startsWith("/r/"))
+  // People arriving from a repost or a quest see only the offer. Its form asks them to confirm their age.
+  if (path.startsWith("/r/") || path.startsWith("/q/"))
     return <main id="main" className="landing">{children}<footer><small>Powered by <Link className="green" to="/">{BRAND.full}</Link> · <Link to="/privacy">Privacy</Link></small></footer></main>;
   return (
     <>
@@ -158,7 +159,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <footer>
           <div><Brand /><p>Independent marketplace concept. Not affiliated with or endorsed by WhatsApp or Meta.</p></div>
           <div className="footerlinks">
-            <Link to="/whatsapp-ads">WhatsApp Ads</Link><Link to="/earn">Become a partner</Link><Link to="/whatsappers">WhatsAppers</Link><Link to="/chat">Public chat</Link><Link to="/privacy">Privacy &amp; consent</Link>
+            <Link to="/whatsapp-ads">WhatsApp Ads</Link><Link to="/earn">Become a partner</Link><Link to="/whatsappers">WhatsAppers</Link><Link to="/quests">Quests</Link><Link to="/chat">Public chat</Link><Link to="/privacy">Privacy &amp; consent</Link>
             <button className="textbtn" onClick={() => setAgeConfirmed(false)}>Reset age confirmation</button>
           </div>
           <small>© 2026 {BRAND.full}{support && ` · Support: ${support}`}</small>

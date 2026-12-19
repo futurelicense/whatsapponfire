@@ -7,13 +7,14 @@ import { ContactPackages, CopyRequests } from "@/components/admin/contacts";
 import { Items } from "@/components/admin/orders";
 import { CampaignTable } from "@/components/reposts";
 import { Reposters } from "@/components/admin/reposters";
+import { Quests } from "@/components/admin/quests";
 import { Partners } from "@/components/admin/partners";
 import { Panel } from "@/components/admin/shared";
 import { Whatsappers } from "@/components/admin/whatsappers";
 import { Users as UserAdmin } from "@/components/admin/users";
 import { RequireAccount } from "@/components/RequireAccount";
 import { DataTable, PageHead, pageTitle, Stat, StatusChip } from "@/components/ui";
-import { adminTotals, allOrders, isAdmin, orderStatus, orderTotal, shortOrders, type AppState } from "@/lib/domain";
+import { adminTotals, allOrders, isAdmin, needsDecision, orderStatus, orderTotal, shortOrders, type AppState } from "@/lib/domain";
 import { count, money, oneOf } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
@@ -23,7 +24,7 @@ const SECTIONS = [
   { label: "Orders", icon: ClipboardList, tabs: [{ id: "shoutout", label: "WhatsApp Ads" }, { id: "ugc", label: "UGC videos" }, { id: "leads", label: "Contacts" }, { id: "fire", label: "Fire Campaigns" }, { id: "repost", label: "Reposts" }] },
   { label: "Money", icon: Wallet, tabs: [{ id: "payments", label: "Payments & refunds" }, { id: "payouts", label: "Payouts" }] },
   { label: "Partners", icon: Handshake, tabs: [{ id: "influencer", label: "Influencers" }, { id: "creator", label: "Creators" }, { id: "reposters", label: "Reposters" }] },
-  { label: "WhatsAppers", icon: Trophy, tabs: [{ id: "whatsappers", label: "WhatsAppers" }] },
+  { label: "WhatsAppers", icon: Trophy, tabs: [{ id: "whatsappers", label: "Pot & referrals" }, { id: "quests", label: "Quests" }] },
   { label: "Packages", icon: Package, tabs: [{ id: "contacts", label: "Contact packages" }, { id: "packages", label: "Fire packages" }] },
   { label: "Users", icon: Users, tabs: [{ id: "users", label: "Users" }] },
   { label: "Chat", icon: MessagesSquare, tabs: [{ id: "moderation", label: "Chat moderation" }] },
@@ -33,7 +34,7 @@ type TabId = (typeof SECTIONS)[number]["tabs"][number]["id"];
 const TABS: readonly { id: TabId; label: string }[] = SECTIONS.flatMap((s) => [...s.tabs]);
 const SCREENS: Record<TabId, () => ReactNode> = {
   overview: () => <Overview />, shoutout: () => <Items kind="shoutout" />, ugc: () => <Items kind="ugc" />, leads: () => <><CopyRequests /><Items kind="leads" /></>, contacts: () => <ContactPackages />, fire: () => <Items kind="fire" />, repost: () => <Campaigns />,
-  payments: () => <Payments />, payouts: () => <Payouts />, influencer: () => <Partners role="influencer" />, creator: () => <Partners role="creator" />, reposters: () => <Reposters />, whatsappers: () => <Whatsappers />, packages: () => <Packages />,
+  payments: () => <Payments />, payouts: () => <Payouts />, influencer: () => <Partners role="influencer" />, creator: () => <Partners role="creator" />, reposters: () => <Reposters />, whatsappers: () => <Whatsappers />, quests: () => <Quests />, packages: () => <Packages />,
   users: () => <UserAdmin />, moderation: () => <Moderation />, settings: () => <SettingsForm />, activity: () => <Activity />,
 };
 
@@ -85,6 +86,7 @@ const todo = (s: AppState): { tab: TabId; label: string; count: number }[] => [
   { tab: "creator" as const, label: "Creator applications", count: s.partners.filter((p) => p.role === "creator" && p.status === "Pending review").length },
   { tab: "reposters" as const, label: "Reposter applications", count: s.reposters.filter((r) => r.status === "Pending review").length },
   { tab: "whatsappers" as const, label: "Referrals to check", count: s.referrals.filter((r) => r.status === "Pending").length },
+  { tab: "quests" as const, label: "Quest results to confirm", count: s.questResults.filter((r) => needsDecision(r) || r.status === "Attended").length },
   { tab: "repost" as const, label: "Repost campaigns to review", count: s.campaigns.filter((c) => c.status === "In review").length },
   { tab: "repost" as const, label: "Repost proofs to check", count: s.reposts.filter((r) => r.status === "In review").length },
   { tab: "repost" as const, label: "Sign-up bonuses to decide", count: s.prospects.filter((p) => p.bonusStatus === "Pending").length },

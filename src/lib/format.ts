@@ -2,6 +2,7 @@ export const money = (n: number) => `${n < 0 ? "-" : ""}₦${Math.abs(n).toLocal
 export const count = (n: number) => n.toLocaleString("en-NG");
 export const date = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" });
 export const time = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" });
+export const dayTime = (ms: number) => `${new Date(ms).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Lagos" })}, ${time(ms)}`;
 export const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 /** Read a search param only if it is one of the allowed values, otherwise drop it. */
 export const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | undefined =>

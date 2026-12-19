@@ -39,6 +39,7 @@ describe.skipIf(!on)("database", () => {
     await db.query("begin");
     await user(A, "Ada Buyer"); await user(P, "Ada Partner"); await user(ADMIN, "FireTeam Boss");
     await db.query("update public.profiles set role = 'admin' where id = $1", [ADMIN]);
+    await db.query("update public.settings set influencer_commission = 25, ugc_commission = 20, repost_commission = 20"); // Admins change the real ones.
     await db.query("insert into private.server_key values (1, sha256(convert_to($1, 'UTF8'))) on conflict (id) do update set token_hash = excluded.token_hash", [TOKEN]);
   });
   afterEach(async () => { await db.query("rollback"); });
@@ -94,7 +95,7 @@ describe.skipIf(!on)("database", () => {
 
   it("every admin function checks for admin", async () => {
     const fns = await rows("select prosrc from pg_proc where pronamespace = 'public'::regnamespace and proname like 'admin_%'");
-    expect(fns).toHaveLength(39);
+    expect(fns).toHaveLength(46);
     fns.forEach((f) => expect(f.prosrc).toContain("private.require_admin()"));
   });
 
@@ -535,6 +536,79 @@ describe.skipIf(!on)("database", () => {
     await as(A); await db.query("select public.post_message('general', 'hi')"); await as(null); expect(await rows("select photo from public.member_photos($1)", [[A, P]])).toEqual([{ photo: `${A}/x.jpg` }]);
     await as(A); await db.query(put, [`${A}/0.jpg`]); for (let i = 1; i < 9; i++) await db.query(put, [`${A}/${i}.jpg`]); await refused(put, [`${A}/10.jpg`], /row-level security/);
     await as(ADMIN); await db.query("select public.admin_remove_user_photo($1)", [A]); await as(A); expect(await value("select photo from public.profiles")).toBeNull();
+  });
+
+  describe("quests", () => {
+    const base = { kind: "orders", title: "Sell 2 cakes", brand: "Cake Co", brief: "Find people who want cake.", offer: "Fresh cakes, delivered in Lagos.", reward: 1000, target: 2, bonus: 500, weeks: 1, places: 1, endsAt: new Date(Date.now() + 9 * 864e5).toISOString() };
+    const save = "select public.admin_save_quest($1, $2)", status = "select public.admin_set_quest_status($1, $2)", signUp = "select public.quest_sign_up($1, $2, $3, $4, $5, $6, $7)", decide = "select public.admin_decide_quest_results($1, $2, $3)", takeUp = "select public.join_quest($1)";
+    const v = (n: number) => `00000000-0000-4000-9000-0000000001${String(n).padStart(2, "0")}`;
+    const buy = async (code: unknown, n: number, time: unknown = null, mobile = `0701000000${n}`) => { await as(null); await db.query(signUp, [code, v(n), `Cust ${n}`, mobile, "A cake", time, true]); };
+    const wallet = async () => { await system(); return Number(await value("select private.whatsapper_balance($1)", [P])); };
+    const results = async () => { await as(ADMIN); return rows("select r.id, r.status, r.bonus, r.starts_at, c.flag from public.quest_results r join public.quest_customers c on c.result_id = r.id join public.quest_entries e on e.id = r.entry_id where e.user_id = $1 order by c.name", [P]); };
+    /** A live quest that P has taken. */
+    async function quest(over = {}, times: string[] = []) {
+      await as(ADMIN); const id = await value(save, [null, { ...base, ...over }]);
+      if (times.length) await db.query("select public.admin_add_quest_times($1, $2, 1)", [id, times]);
+      await db.query(status, [id, "Live"]); await as(P); await db.query(takeUp, [id]);
+      return { id, code: await value("select code from public.quest_entries where quest_id = $1", [id]), entry: await value("select id from public.quest_entries where quest_id = $1", [id]) };
+    }
+
+    it("pays per confirmed order plus a bonus at the target, and keeps customers private", async () => {
+      await as(A); await refused(save, [null, base], /Only admins/);
+      await as(ADMIN); const draft = await value(save, [null, base]); await refused(save, [null, { ...base, places: 1000, reward: 1000000 }], /Check the details/);
+      await as(null); expect(await rows("select id from public.quests where id = $1", [draft])).toHaveLength(0);
+      await as(P); await refused(takeUp, [draft], /has ended/);
+      const { id, code, entry } = await quest();
+      await as(A); await refused(takeUp, [id], /places on this quest are taken/); expect(await rows("select * from public.quest_entries where quest_id = $1", [id])).toHaveLength(0);
+      await as(ADMIN); await refused(save, [id, { ...base, reward: 1 }], /can’t change/); await refused("select public.admin_delete_quest($1)", [id], /End it instead/);
+      await as(null); expect(await value("select public.quest_offer($1)", [code])).toMatchObject({ brand: "Cake Co", times: [] }); for (const n of [1, 1]) expect(await value("select public.track_quest($1, $2)", [code, v(n)])).toBe("clicked");
+      await refused(signUp, [code, v(1), "Cy", "0701", "cake", null, true], /valid phone/); await refused(signUp, [code, v(1), "Cy", "07010000001", "cake", null, false], /Tick the box/); await refused(signUp, [code, v(1), "Cy", "07010000001", " ", null, true], /like to order/);
+      await as(P); expect(await value("select public.track_quest($1, $2)", [code, v(1)])).toBe("own"); await refused(signUp, [code, v(1), "Cy", "07010000001", "x", null, true], /own quest link/);
+      await buy(code, 1); await buy(code, 2, null, "08012345678");
+      await as(null); await refused(signUp, [code, v(3), "Cy", "07010000003", "x", null, true], /has ended/); expect(await value("select public.quest_offer($1)", [code])).toBeNull(); // both places to earn are in use
+      await as(P); expect(await rows("select clicks from public.quest_entries where id = $1", [entry])).toEqual([{ clicks: 1 }]); expect(await rows("select status from public.quest_results")).toHaveLength(2); expect(await rows("select name from public.quest_customers")).toHaveLength(0); await refused("select public.leave_quest($1)", [entry], /can’t leave/);
+      const [one, two] = await results(); expect([one.flag, two.flag]).toEqual(["", "WhatsApper’s own number"]); expect(await wallet()).toBe(0);
+      await as(ADMIN); await refused("select public.admin_delete_user($1)", [P], /quest results waiting/); await refused(decide, [[one.id], "Rejected", ""], /reason/);
+      await db.query(decide, [[one.id], "Approved", ""]); expect(await wallet()).toBe(1000);
+      await as(ADMIN); await refused(decide, [[one.id], "Approved", ""], /already been decided/); await db.query(decide, [[two.id], "Approved", ""]); expect(await wallet()).toBe(2500);
+      // Taking one back takes the bonus too, unless the money has gone.
+      await system(); await db.query("update public.settings set affiliate_min_withdrawal = 500"); await as(P); await db.query("select public.save_bank_account($1, '058', 'GTBank', '0001234567', 'P')", [TOKEN]); await db.query("select public.request_payout(2000, 'whatsappers')");
+      await as(ADMIN); await refused(decide, [[one.id], "Rejected", "Refunded"], /already withdrawn/); await db.query("select public.admin_set_payout_status((select id from public.payouts where user_id = $1), 'Rejected')", [P]);
+      await db.query(decide, [[one.id], "Rejected", "Refunded"]); expect(await wallet()).toBe(1000);
+      await buy(code, 3); const third = (await results())[2]; await as(ADMIN); await db.query(decide, [[third.id], "Approved", ""]); expect(await wallet()).toBe(2500);
+      await as(ADMIN); await db.query(status, [id, "Ended"]); await refused(status, [id, "Live"], /can’t change to that/); await as(null); expect(await value("select public.track_quest($1, $2)", [code, v(5)])).toBe("closed");
+    });
+
+    it("books each time once, moves bookings, and pays only after they happen", async () => {
+      const at = [2, 3].map((d) => new Date(Date.now() + d * 864e5).toISOString());
+      await as(ADMIN); const bare = await value(save, [null, { ...base, kind: "bookings" }]); await refused(status, [bare, "Live"], /Add times/);
+      const { id, code } = await quest({ kind: "bookings" }, at);
+      await as(null); const { times } = await value("select public.quest_offer($1)", [code]) as { times: { id: string }[] }; expect(times).toHaveLength(2);
+      await refused(signUp, [code, v(1), "Cy", "07010000001", "", null, true], /just been taken/);
+      await buy(code, 1, times[0]!.id); await as(null); await refused(signUp, [code, v(2), "Cy", "07010000002", "", times[0]!.id, true], /just been taken/);
+      const [b] = await results(); await as(ADMIN); await refused(decide, [[b.id], "Approved", ""], /hasn’t happened/); await refused("select public.admin_remove_quest_time($1)", [times[0]!.id], /has booked/);
+      await db.query("select public.admin_move_booking($1, $2)", [b.id, times[1]!.id]); await db.query("select public.admin_remove_quest_time($1)", [times[0]!.id]); await refused("select public.admin_move_booking($1, $2)", [b.id, times[1]!.id], /isn’t free/);
+      await as(A); await refused("select public.admin_move_booking($1, $2)", [b.id, times[1]!.id], /Only admins/); expect(await rows("select * from public.quest_times")).toHaveLength(0);
+      await system(); await db.query("update public.quest_results set starts_at = now() - interval '1 hour' where id = $1", [b.id]);
+      await as(ADMIN); await refused(decide, [[b.id], "Attended", ""], /already been decided/); await db.query(decide, [[b.id], "Approved", ""]); expect(await wallet()).toBe(1000); expect(id).toBeTruthy();
+    });
+
+    it("keeps a deal link open until the target closes, and restarts weekly targets", async () => {
+      const soon = [1, 2, 3].map((d) => new Date(Date.now() + d * 864e5).toISOString());
+      const { code } = await quest({ kind: "deals", target: 1, bonus: 0 }, soon);
+      await as(null); const { times } = await value("select public.quest_offer($1)", [code]) as { times: { id: string }[] };
+      await buy(code, 1, times[0]!.id); await buy(code, 2, times[1]!.id);
+      await system(); await db.query("update public.quest_results set starts_at = now() - interval '1 hour'"); const [one, two] = await results();
+      await as(ADMIN); await db.query(decide, [[one.id, two.id], "Attended", ""]); expect(await wallet()).toBe(0);
+      await as(null); expect(await value("select public.quest_offer($1)", [code])).not.toBeNull();
+      await as(ADMIN); await db.query(decide, [[one.id], "Approved", ""]); expect(await wallet()).toBe(1000); await as(null); expect(await value("select public.quest_offer($1)", [code])).toBeNull();
+
+      const weekly = await quest({ target: 1, weeks: 2 }); await buy(weekly.code, 3); await as(null); expect(await value("select public.quest_offer($1)", [weekly.code])).toBeNull();
+      await system(); await db.query("update public.quest_entries set joined_at = now() - interval '8 days' where id = $1", [weekly.entry]); await buy(weekly.code, 4);
+      await as(ADMIN); await db.query(decide, [(await rows("select id from public.quest_results where entry_id = $1", [weekly.entry])).map((r) => r.id), "Approved", ""]); expect(await wallet()).toBe(1000 + 2 * 1500);
+      await system(); await db.query("update public.quest_entries set joined_at = now() - interval '15 days' where id = $1", [weekly.entry]); await as(null); expect(await value("select public.quest_offer($1)", [weekly.code])).toBeNull();
+      const spare = await quest({ title: "Nobody came" }); await as(P); await db.query("select public.leave_quest($1)", [spare.entry]); await as(ADMIN); expect(await value("select joined from public.quests where id = $1", [spare.id])).toBe(0); await db.query("select public.admin_delete_quest($1)", [spare.id]);
+    });
   });
 
   it("sends a live update for every table the app reads", async () => {

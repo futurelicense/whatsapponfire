@@ -70,6 +70,18 @@ export interface Whatsapper { userId: string; code: string; clicks: number; join
 export interface Referral { id: string; referrerId: string | null; roundId: string | null; status: "Signed up" | "Pending" | "Approved" | "Rejected"; reward: number; via: "order" | "repost" | null; note: string; joinedAt: number; qualifiedAt: number | null }
 /** For admins only: who was referred, and anything that looks odd. */
 export interface ReferralDetail { referralId: string; userId: string | null; orderId: string | null; flag: string }
+/** Quests: a target an admin sets for a brand. WhatsAppers opt in and are paid for each result an admin confirms. */
+export type QuestKind = "orders" | "bookings" | "deals";
+export interface Quest {
+  id: string; kind: QuestKind; title: string; brand: string; brief: string; offer: string; reward: number; target: number; bonus: number;
+  /** Above 1, the target restarts every week, counted from the day each person joined. */
+  weeks: number; places: number; joined: number; endsAt: number; status: "Draft" | "Live" | "Ended"; createdAt: number;
+}
+export interface QuestTime { id: string; questId: string; startsAt: number; capacity: number }
+export interface QuestEntry { id: string; questId: string; userId: string | null; code: string; clicks: number; joinedAt: number }
+export interface QuestResult { id: string; entryId: string; week: number; timeId: string | null; startsAt: number | null; status: "New" | "Attended" | "Approved" | "Rejected"; reward: number; bonus: number; note: string; createdAt: number }
+/** For admins only. */
+export interface QuestCustomer { resultId: string; questId: string; name: string; phone: string; request: string; flag: string }
 export interface Settings { support: string; influencerCommission: number; ugcCommission: number; photoExtra: number; videoExtra: number; leadFileRate: number; leadLinkRate: number; repostCommission: number; repostMinFee: number; repostMinBonus: number; affiliateMinWithdrawal: number; guestChat: boolean; rules: string; mutedRooms: RoomId[] }
 
 export interface AppState {
@@ -105,10 +117,15 @@ export interface AppState {
   whatsappers: Whatsapper[];
   referrals: Referral[];
   referralDetails: ReferralDetail[];
+  quests: Quest[];
+  questTimes: QuestTime[];
+  questEntries: QuestEntry[];
+  questResults: QuestResult[];
+  questCustomers: QuestCustomer[];
   settings: Settings;
 }
 export const emptyState: AppState = {
-  status: "loading", userId: null, accounts: [], partners: [], cart: [], orders: [], items: [], payouts: [], payments: [], refunds: [], banks: [], packages: [], contactPackages: [], contactAccess: [], log: [], reposters: [], campaigns: [], reposts: [], prospects: [], contacts: [], messages: [], reports: [], visitorDays: [], mentions: [], rounds: [], whatsappers: [], referrals: [], referralDetails: [],
+  status: "loading", userId: null, accounts: [], partners: [], cart: [], orders: [], items: [], payouts: [], payments: [], refunds: [], banks: [], packages: [], contactPackages: [], contactAccess: [], log: [], reposters: [], campaigns: [], reposts: [], prospects: [], contacts: [], messages: [], reports: [], visitorDays: [], mentions: [], rounds: [], whatsappers: [], referrals: [], referralDetails: [], quests: [], questTimes: [], questEntries: [], questResults: [], questCustomers: [],
   board: { round: null, leaders: [], allTime: [], members: 0, paidOut: 0, recent: [] },
   settings: { support: "", influencerCommission: 25, ugcCommission: 20, photoExtra: 0, videoExtra: 0, leadFileRate: 0, leadLinkRate: 0, repostCommission: 20, repostMinFee: 0, repostMinBonus: 0, affiliateMinWithdrawal: 0, guestChat: false, rules: "", mutedRooms: [] },
 };
@@ -205,8 +222,35 @@ export const myWhatsapper = (s: AppState) => s.whatsappers.find((w) => w.userId 
 export const myReferrals = (s: AppState) => s.referrals.filter((r) => r.referrerId !== null && r.referrerId === s.userId);
 export function myWallet(s: AppState) {
   const mine = myReferrals(s), total = (status: Referral["status"]) => sum(mine.filter((r) => r.status === status).map((r) => r.reward));
-  return { earned: total("Approved"), pending: total("Pending"), available: total("Approved") - sum(myPayouts(s, "whatsappers").filter((w) => w.status !== "Rejected").map((w) => w.amount)) };
+  const quests = myQuests(s).flatMap((x) => x.results.map((r) => ({ ...r, kind: x.quest.kind })));
+  const earned = total("Approved") + sum(quests.map(paidFor));
+  return { earned, pending: total("Pending") + sum(quests.filter((r) => r.kind !== "deals" && needsDecision(r)).map((r) => r.reward)), available: earned - sum(myPayouts(s, "whatsappers").filter((w) => w.status !== "Rejected").map((w) => w.amount)) };
 }
+
+/* ---------- Quests ---------- */
+
+export const QUEST_KINDS: Record<QuestKind, { label: string; one: string; many: string }> = {
+  orders: { label: "Orders", one: "order", many: "orders" }, bookings: { label: "Bookings", one: "attended booking", many: "attended bookings" }, deals: { label: "Deals", one: "closed deal", many: "closed deals" },
+};
+export const questOpen = (q: Quest) => q.status === "Live" && q.endsAt > Date.now();
+export const openQuests = (s: AppState) => s.quests.filter(questOpen);
+/** The most one person can earn, if they reach every target. */
+export const questMost = (q: Pick<Quest, "reward" | "target" | "bonus" | "weeks">) => (q.reward * q.target + q.bonus) * q.weeks;
+export const paidFor = (r: QuestResult) => (r.status === "Approved" ? r.reward + r.bonus : 0);
+/** An order to confirm, or a booking whose time has come. */
+export const needsDecision = (r: QuestResult) => r.status === "New" && (r.startsAt === null || r.startsAt <= Date.now());
+const WEEK = 7 * 864e5;
+export const myQuests = (s: AppState) => s.questEntries.filter((e) => e.userId !== null && e.userId === s.userId).flatMap((entry) => {
+  const quest = s.quests.find((q) => q.id === entry.questId);
+  if (!quest) return [];
+  const results = s.questResults.filter((r) => r.entryId === entry.id), week = quest.weeks === 1 ? 0 : Math.floor((Date.now() - entry.joinedAt) / WEEK);
+  const now = results.filter((r) => r.week === week), done = now.filter((r) => r.status === "Approved").length;
+  // The same rule as private.open_quest in the database.
+  const open = questOpen(quest) && week < quest.weeks, full = now.filter((r) => r.status === "Approved" || (quest.kind !== "deals" && r.status !== "Rejected")).length >= quest.target;
+  return [{ quest, entry, results, week: Math.min(week, quest.weeks - 1), done, open, full }];
+});
+export type MyQuest = ReturnType<typeof myQuests>[number];
+
 const LEVELS = [{ at: 0, name: "Matchstick" }, { at: 1, name: "Spark" }, { at: 5, name: "Blaze" }, { at: 15, name: "Inferno" }, { at: 40, name: "Wildfire" }, { at: 100, name: "Legend" }];
 /** Levels come from all approved referrals, so they carry over between rounds. */
 export function level(total: number) {
