@@ -32,7 +32,6 @@ function Page() {
           <div className="eyebrow">WhatsAppers</div>
           <h1>Share the fire. <br /><span className="green">Cash out.</span></h1>
           <p>{live && round ? `Earn ${money(round.reward)} for each genuine person you bring to ${BRAND.full}, until the pot runs out.` : `Invite people to ${BRAND.full} with your own link and earn from each declared pot.`}</p>
-          {!me && <div className="actions"><button className="button primary" disabled={busy} onClick={join}>Become a WhatsApper</button></div>}
         </div>
         <div className="potcard">
           {round ? (
@@ -43,6 +42,7 @@ function Page() {
               {live && round.endsAt && <Countdown to={round.endsAt} />}
             </>
           ) : <><span className="meta">Next pot</span><div className="potvalue">Coming soon</div><p className="meta">Get your link now, so you’re ready when it’s declared.</p></>}
+          {!me && <button className="button primary wide" disabled={busy} onClick={join}>Become a WhatsApper</button>}
         </div>
       </div>
       <Loaded>

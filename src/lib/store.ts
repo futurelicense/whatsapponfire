@@ -117,12 +117,13 @@ const loaders = {
     if (error) throw error;
     return { log: data.map((l) => ({ id: l.id, actor: l.actor, action: l.action, target: l.target, createdAt: ms(l.created_at) })) };
   },
+  visitor_days: async () => ({ visitorDays: await all("visitor_days", "day, visitors", ["-day"]) }),
   mentions: async () => ({ mentions: (await all("mentions", "message_id, room, seen", ["-created_at", "message_id"])).map((m) => ({ messageId: m.message_id, room: m.room, seen: m.seen })) }),
   reports: async () => ({ reports: (await all("reports", "*", ["message_id", "user_id"])).map((r) => ({ messageId: r.message_id, userId: r.user_id })) }),
 } satisfies Record<string, () => Promise<Partial<AppState>>>;
 export type Table = keyof typeof loaders;
 const PUBLIC: Table[] = ["partners", "settings", "messages", "packages", "contact_packages", "whatsapper_board"];
-const PRIVATE: Table[] = ["profiles", "cart_lines", "orders", "order_items", "payouts", "payments", "refunds", "bank_accounts", "reports", "admin_log", "reposters", "repost_campaigns", "reposts", "prospects", "prospect_contacts", "contact_access", "mentions", "affiliate_rounds", "whatsappers", "referrals", "referral_details"];
+const PRIVATE: Table[] = ["profiles", "cart_lines", "orders", "order_items", "payouts", "payments", "refunds", "bank_accounts", "reports", "admin_log", "visitor_days", "reposters", "repost_campaigns", "reposts", "prospects", "prospect_contacts", "contact_access", "mentions", "affiliate_rounds", "whatsappers", "referrals", "referral_details"];
 
 /** Bumped when the user changes, so answers meant for the previous user are dropped. */
 let epoch = 0;

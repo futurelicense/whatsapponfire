@@ -17,7 +17,7 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 const KINDS: { id: ItemKind; label: string }[] = [
-  { id: "shoutout", label: "ShoutOuts" }, { id: "ugc", label: "UGC" }, { id: "leads", label: "Audience" }, { id: "fire", label: "Fire" }, { id: "repost", label: "Reposts" },
+  { id: "shoutout", label: "WhatsApp Ads" }, { id: "ugc", label: "UGC" }, { id: "leads", label: "Audience" }, { id: "fire", label: "Fire" }, { id: "repost", label: "Reposts" },
 ];
 
 function Dashboard() {
@@ -46,7 +46,7 @@ function Hub({ account }: { account: Account }) {
       <div className="grid four stats gap">
         <Stat label="Active campaigns" value={items.length - done.length} sub="Paid and in delivery" />
         <Stat label="Completed" value={done.length} sub="Delivered and approved" />
-        <Stat label="Estimated views" value={count(items.reduce((a, i) => a + i.reach, 0))} sub="From booked ShoutOuts" />
+        <Stat label="Estimated views" value={count(items.reduce((a, i) => a + i.reach, 0))} sub="From booked WhatsApp Ads" />
         <Stat label="Total spend" value={money(items.reduce((a, i) => a + i.price, 0))} sub="Paid, less cancelled" />
       </div>
       <div className="split gap">
@@ -59,7 +59,7 @@ function Hub({ account }: { account: Account }) {
           <h3>Launch another campaign</h3>
           <p>Build your brand with a format that fits your goal.</p>
           <div className="fields gap">
-            <Link className="button primary" to="/shoutouts">Book a ShoutOut</Link>
+            <Link className="button primary" to="/whatsapp-ads">Book a WhatsApp Ad</Link>
             <Link className="button outline" to="/creators">Create a UGC ad</Link>
             <Link className="button outline" to="/audience">Build an audience</Link>
             <Link className="button outline" to="/repost">Launch a repost campaign</Link>

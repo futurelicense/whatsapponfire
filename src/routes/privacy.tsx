@@ -20,6 +20,7 @@ function Privacy() {
           <li>If you open a link shared by a reposter, we record the visit with a random ID kept in your browser, and a scrambled form of your network address used to spot fake sign-ups.</li>
           <li>If you sign up on one of those pages, the brand named there and our admins can see your name, phone number and email. The reposter sees only that someone signed up.</li>
           <li>Screenshots sent as proof of a repost are visible to the reposter, the brand and our admins.</li>
+          <li>When you confirm your age, we count your browser once, using a random ID and a scrambled form of your network address. The count shows our admins how many people visit, not who they are.</li>
           <li>You can chat as a guest. We show the name you choose, and keep a random ID and a scrambled form of your network address to limit spam and block abuse.</li>
           <li>If you join WhatsAppers, your nickname, profile picture, approved referrals and cash-outs appear on the public leaderboard. Whoever invited you can see that someone joined and whether it earned them a reward, but not who you are or what you bought.</li>
           <li>Your profile picture is public. It also appears beside your chat messages, and you can remove it at any time.</li>

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0a0c0b">
+<title>You’re offline | WhatsAppOnFire</title>
+<style>
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0a0c0b; color: #f3f7f2; font: 16px/1.5 system-ui, sans-serif; text-align: center; }
+main { padding: 24px; max-width: 380px; } img { border-radius: 20px; } h1 { font-size: 30px; margin: 20px 0 6px; } p { color: #a9b5ab; }
+button { font: inherit; font-weight: 800; background: #a4f54b; color: #101d09; border: 0; border-radius: 12px; padding: 14px 24px; margin-top: 10px; }
+</style>
+</head>
+<body><main><img src="/icon-192.png" width="84" height="84" alt=""><h1>You’re offline.</h1><p>Check your connection. This page reloads by itself when you’re back.</p><button onclick="location.reload()">Try again</button></main>
+<script>
+// "online" can fire before the network works, so ask the site itself.
+setInterval(() => fetch("/manifest.webmanifest", { method: "HEAD", cache: "no-store" }).then((r) => r.ok && location.reload(), () => {}), 3000);
+</script></body>
+</html>

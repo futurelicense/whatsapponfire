@@ -79,7 +79,7 @@ function ApplicationForm({ role }: { role: Role }) {
         <h3>What happens next?</h3>
         <ul className="list">
           <li>Our team reviews your profile.</li>
-          <li>Once approved, it appears in the {influencer ? "ShoutOut" : "UGC"} marketplace at the rates you set.</li>
+          <li>Once approved, it appears in the {influencer ? "WhatsApp Ads" : "UGC"} marketplace at the rates you set.</li>
           <li>Bookings arrive under Jobs &amp; Earnings, where you deliver them and request payouts.</li>
         </ul>
       </div>

@@ -23,7 +23,7 @@ function Earn() {
           <div className="tileicon"><Megaphone size={23} /></div>
           <h3>Become a WhatsApp Influencer</h3>
           <p>Share approved brand promotions with your existing audience, submit delivery evidence, and earn per completed placement.</p>
-          <ul className="list"><li>Set your audience niche, location and rate</li><li>Get listed once your profile is approved</li><li>Keep {100 - settings.influencerCommission}% of every ShoutOut</li></ul>
+          <ul className="list"><li>Set your audience niche, location and rate</li><li>Get listed once your profile is approved</li><li>Keep {100 - settings.influencerCommission}% of every WhatsApp Ad</li></ul>
           <Link className="button primary wide" to="/apply" search={{ role: "influencer" }}>Apply as WhatsApp Influencer</Link>
         </div>
         <div className="card">

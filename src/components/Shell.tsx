@@ -1,35 +1,49 @@
 import { Link, useLoaderData, useLocation, useNavigate } from "@tanstack/react-router";
 import {
-  ChartColumn, Clapperboard, Flame, Handshake, House, Megaphone, Menu, Repeat2, Share2, MessagesSquare, Settings, Trophy, ShieldCheck, ShoppingCart, Users, Wallet, X,
+  ChartColumn, Clapperboard, Download, Flame, Handshake, House, Megaphone, Menu, Repeat2, Share2, MessagesSquare, Settings, Trophy, ShieldCheck, ShoppingCart, Users, Wallet, X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BRAND } from "@/lib/catalog";
 import { setAgeConfirmed, useAgeConfirmed } from "@/lib/age";
 import { currentAccount, isAdmin, myCart, unseenMentions } from "@/lib/domain";
+import { install, startServiceWorker, useInstall } from "@/lib/install";
 import { isRecovering, useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
-import { Modal, Row } from "./ui";
+import { countVisitor } from "@/lib/visitor";
+import { Avatar, Modal, Row } from "./ui";
 import { PhotoPicker } from "./whatsappers";
 import { useUi } from "./ui-provider";
 
-const MARKET = [
-  { to: "/", label: "Home", icon: House },
-  { to: "/shoutouts", label: "ShoutOuts", icon: Megaphone },
-  { to: "/creators", label: "UGC Creators", icon: Clapperboard },
-  { to: "/audience", label: "Fresh WhatsApp Contacts", icon: Users },
-  { to: "/fire", label: "Fire Campaigns", icon: Flame },
-  { to: "/repost", label: "Repost Campaigns", icon: Repeat2 },
-  { to: "/whatsappers", label: "WhatsAppers", icon: Trophy },
-  { to: "/chat", label: "Public Chat Rooms", icon: MessagesSquare },
+const NAV = [
+  { to: "/whatsapp-ads", label: "WhatsApp Ads" },
+  { to: "/creators", label: "UGC Creators" },
+  { to: "/audience", label: "Audience" },
+  { to: "/whatsappers", label: "WhatsAppers" },
+  { to: "/chat", label: "Live Chat" },
 ] as const;
-const WORKSPACE = [
-  { to: "/dashboard", label: "Advertiser Dashboard", icon: ChartColumn },
-  { to: "/earn", label: "Become a Partner", icon: Handshake },
-  { to: "/reposter", label: "Reposter Hub", icon: Share2 },
-  { to: "/earnings", label: "Jobs & Earnings", icon: Wallet },
-  { to: "/checkout", label: "Campaign Cart", icon: ShoppingCart },
-  { to: "/admin", label: "Admin Console", icon: Settings },
-  { to: "/privacy", label: "Privacy & Consent", icon: ShieldCheck },
+/** The menu, in the order people use it. `for` limits a link to members or admins. */
+const MENU = [
+  { title: "Your account", links: [
+    { to: "/dashboard", label: "My campaigns", icon: ChartColumn, for: "member" },
+    { to: "/earnings", label: "Jobs & earnings", icon: Wallet, for: "member" },
+    { to: "/admin", label: "Admin Console", icon: Settings, for: "admin" },
+  ] },
+  { title: "Advertise", links: [
+    { to: "/whatsapp-ads", label: "WhatsApp Ads", icon: Megaphone },
+    { to: "/creators", label: "UGC Creators", icon: Clapperboard },
+    { to: "/audience", label: "Fresh WhatsApp Contacts", icon: Users },
+    { to: "/fire", label: "Fire Campaigns", icon: Flame },
+    { to: "/repost", label: "Repost Campaigns", icon: Repeat2 },
+    { to: "/checkout", label: "Cart", icon: ShoppingCart },
+  ] },
+  { title: "Earn", links: [
+    { to: "/whatsappers", label: "WhatsAppers", icon: Trophy },
+    { to: "/earn", label: "Become a partner", icon: Handshake },
+    { to: "/reposter", label: "Get paid to repost", icon: Share2 },
+  ] },
+  { title: "Community", links: [
+    { to: "/chat", label: "Live chat rooms", icon: MessagesSquare },
+  ] },
 ] as const;
 
 const Brand = ({ tagline }: { tagline?: boolean }) => (
@@ -53,7 +67,13 @@ export function Shell({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
   const [profile, setProfile] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const gated = useAgeConfirmed() === false;
+  const confirmed = useAgeConfirmed(), gated = confirmed === false;
+  const installable = useInstall();
+  const [howTo, setHowTo] = useState(false);
+  const badge: Partial<Record<string, number>> = { "/chat": tags, "/checkout": cartCount };
+
+  useEffect(startServiceWorker, []);
+  useEffect(() => { if (confirmed) void countVisitor(); }, [confirmed]);
 
   useEffect(() => setDrawer(false), [path]);
   useEffect(() => {
@@ -89,7 +109,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="navwrap">
             <Brand tagline />
             <nav aria-label="Main navigation">
-              {MARKET.slice(1).filter((l) => l.to !== "/repost" && l.to !== "/fire").map((l) => <Link key={l.to} to={l.to} activeProps={{ className: "active" }}>{l.to === "/audience" ? "Audience" : l.to === "/chat" ? `Live Chat${tags ? ` (${tags})` : ""}` : l.label}</Link>)}
+              {NAV.map((l) => <Link key={l.to} to={l.to} activeProps={{ className: "active" }}>{l.label}{l.to === "/chat" && tags > 0 && ` (${tags})`}</Link>)}
             </nav>
             <div className="navright">
               <Link to="/earn" className="earnlink">Earn with us</Link>
@@ -105,19 +125,32 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="drawer-head"><Brand /><button ref={closeRef} className="close" aria-label="Close menu" onClick={() => setDrawer(false)}><X size={22} /></button></div>
           <div className="drawer-account">
             {account ? (
-              <><h3>{account.name}</h3><p className="meta">{account.state} · @{account.nick}</p><button className="button outline small" onClick={signOut}>Sign out</button></>
+              <>
+                <div className="drawer-me"><Avatar id={account.id} name={account.name} photo={account.photo} /><div><h3>{account.name}</h3><p className="meta">@{account.nick}</p></div></div>
+                <div className="rowactions"><button className="button outline small" onClick={() => { setDrawer(false); setProfile(true); }}>My account</button><button className="button outline small" onClick={signOut}>Sign out</button></div>
+              </>
             ) : (
-              <><strong>Join {BRAND.full}</strong><p className="meta">Book campaigns and join the conversation.</p><button className="button primary small" onClick={() => { setDrawer(false); signIn(); }}>Sign up / sign in</button></>
+              <><strong>Join {BRAND.full}</strong><p className="meta">Book campaigns, earn and join the conversation.</p><button className="button primary wide" onClick={() => { setDrawer(false); signIn(); }}>Sign up / sign in</button></>
             )}
           </div>
-          {([["MARKETPLACE", MARKET], ["YOUR WORKSPACE", WORKSPACE]] as const).map(([title, links]) => (
-            <div className="drawer-section" key={title}>
-              <span>{title}</span>
-              {links.filter((l) => l.to !== "/admin" || admin).map(({ to, label, icon: Icon }) => (
-                <Link key={to} to={to} activeOptions={{ exact: to === "/" }} activeProps={{ className: "active" }} onClick={() => setDrawer(false)}><Icon size={17} /> {label}{to === "/chat" && tags > 0 && ` (${tags})`}</Link>
-              ))}
-            </div>
-          ))}
+          <nav aria-label="Menu" className="drawer-links">
+            <div className="drawer-section"><Link to="/" activeOptions={{ exact: true }} activeProps={{ className: "active" }} onClick={() => setDrawer(false)}><House size={18} /> Home</Link></div>
+            {MENU.map(({ title, links }) => {
+              const shown = links.filter((l) => !("for" in l) || (l.for === "admin" ? admin : account));
+              return shown.length > 0 && (
+                <div className="drawer-section" key={title}>
+                  <span>{title}</span>
+                  {shown.map(({ to, label, icon: Icon }) => (
+                    <Link key={to} to={to} activeProps={{ className: "active" }} onClick={() => setDrawer(false)}><Icon size={18} /> {label}{Boolean(badge[to]) && <b className="count">{badge[to]}</b>}</Link>
+                  ))}
+                </div>
+              );
+            })}
+          </nav>
+          <div className="drawer-foot">
+            {installable && <button className="button outline wide" onClick={() => { setDrawer(false); if (installable === "prompt") install(); else setHowTo(true); }}><Download size={17} /> Install the app</button>}
+            <Link to="/privacy" onClick={() => setDrawer(false)}><ShieldCheck size={15} /> Privacy &amp; consent</Link>
+          </div>
         </aside>
 
         {mode !== "live" && <div className="demo-strip"><span className="demo-dot" /> {mode === "test" ? "Test mode · Payments use Paystack test cards. No real money moves." : "Preview · Payments aren’t switched on yet."}</div>}
@@ -125,12 +158,18 @@ export function Shell({ children }: { children: ReactNode }) {
         <footer>
           <div><Brand /><p>Independent marketplace concept. Not affiliated with or endorsed by WhatsApp or Meta.</p></div>
           <div className="footerlinks">
-            <Link to="/shoutouts">Advertise</Link><Link to="/earn">Become a partner</Link><Link to="/whatsappers">WhatsAppers</Link><Link to="/chat">Public chat</Link><Link to="/privacy">Privacy &amp; consent</Link>
+            <Link to="/whatsapp-ads">WhatsApp Ads</Link><Link to="/earn">Become a partner</Link><Link to="/whatsappers">WhatsAppers</Link><Link to="/chat">Public chat</Link><Link to="/privacy">Privacy &amp; consent</Link>
             <button className="textbtn" onClick={() => setAgeConfirmed(false)}>Reset age confirmation</button>
           </div>
           <small>© 2026 {BRAND.full}{support && ` · Support: ${support}`}</small>
         </footer>
 
+        {howTo && (
+          <Modal label="Install the app" onClose={() => setHowTo(false)}>
+            <h2>Install the app</h2>
+            <ol className="list"><li>Open this page in Safari.</li><li>Tap the Share button.</li><li>Choose “Add to Home Screen”, then “Add”.</li></ol>
+          </Modal>
+        )}
         {profile && account && (
           <Modal label="My account" onClose={() => setProfile(false)}>
             <h2>My account</h2>

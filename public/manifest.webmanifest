@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "WhatsAppOnFire",
+  "short_name": "OnFire",
+  "description": "A marketplace for WhatsApp advertising, creator content and consent-based audience growth.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0c0b",
+  "theme_color": "#0a0c0b",
+  "categories": ["business", "marketing", "social"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "WhatsAppers", "url": "/whatsappers" },
+    { "name": "WhatsApp Ads", "url": "/whatsapp-ads" },
+    { "name": "Live Chat", "url": "/chat" }
+  ]
+}

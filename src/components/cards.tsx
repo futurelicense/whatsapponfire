@@ -34,8 +34,8 @@ export function InfluencerCard({ p, format }: { p: Partner; format?: FormatId })
         <span className="meta">{f.label}</span>
         <div className="price">{money(p.base + extra)}</div>
         {format
-          ? <BookButton ownerId={p.ownerId} label="Book ShoutOut" onBook={() => book({ kind: "shoutout", partnerId: p.id, format })} />
-          : <Link className="button outline wide" to="/shoutouts">Explore options</Link>}
+          ? <BookButton ownerId={p.ownerId} label="Book WhatsApp Ad" onBook={() => book({ kind: "shoutout", partnerId: p.id, format })} />
+          : <Link className="button outline wide" to="/whatsapp-ads">Explore options</Link>}
       </div>
     </article>
   );

@@ -70,6 +70,15 @@ person's first paid order (at or above the round's minimum) or first approved re
 into the WhatsApper's wallet once an admin approves it. A refund undoes it. The wallet is separate from partner earnings and has
 its own smallest withdrawal (Prices & settings). One level only: nobody earns from their referrals' referrals.
 
+## Installable app
+
+`public/manifest.webmanifest` and `public/sw.js` make the site installable. The service worker keeps only build files and an
+offline page. Pages and data always come from the network. It runs in production builds, not `npm run dev`.
+
+## Visitor count
+
+The overview's "Visitors aged 18+" counts each browser once, when it passes the age check. Clearing browser data counts again.
+
 ## Chat
 
 Guests can post with a name they choose, but can't tag people or share links. Admins can block a guest or turn guest chat off in Settings.

@@ -26,6 +26,7 @@ import { Route as RepostRouteImport } from './routes/repost'
 import { Route as ReposterRouteImport } from './routes/reposter'
 import { Route as ResetRouteImport } from './routes/reset'
 import { Route as ShoutoutsRouteImport } from './routes/shoutouts'
+import { Route as WhatsappAdsRouteImport } from './routes/whatsapp-ads'
 import { Route as WhatsappersRouteImport } from './routes/whatsappers'
 import { Route as CampaignIdRouteImport } from './routes/campaign.$id'
 import { Route as RCodeRouteImport } from './routes/r.$code'
@@ -117,6 +118,11 @@ const ShoutoutsRoute = ShoutoutsRouteImport.update({
   path: '/shoutouts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WhatsappAdsRoute = WhatsappAdsRouteImport.update({
+  id: '/whatsapp-ads',
+  path: '/whatsapp-ads',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WhatsappersRoute = WhatsappersRouteImport.update({
   id: '/whatsappers',
   path: '/whatsappers',
@@ -161,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/reposter': typeof ReposterRoute
   '/reset': typeof ResetRoute
   '/shoutouts': typeof ShoutoutsRoute
+  '/whatsapp-ads': typeof WhatsappAdsRoute
   '/whatsappers': typeof WhatsappersRoute
   '/campaign/$id': typeof CampaignIdRoute
   '/r/$code': typeof RCodeRoute
@@ -185,6 +192,7 @@ export interface FileRoutesByTo {
   '/reposter': typeof ReposterRoute
   '/reset': typeof ResetRoute
   '/shoutouts': typeof ShoutoutsRoute
+  '/whatsapp-ads': typeof WhatsappAdsRoute
   '/whatsappers': typeof WhatsappersRoute
   '/campaign/$id': typeof CampaignIdRoute
   '/r/$code': typeof RCodeRoute
@@ -210,6 +218,7 @@ export interface FileRoutesById {
   '/reposter': typeof ReposterRoute
   '/reset': typeof ResetRoute
   '/shoutouts': typeof ShoutoutsRoute
+  '/whatsapp-ads': typeof WhatsappAdsRoute
   '/whatsappers': typeof WhatsappersRoute
   '/campaign/$id': typeof CampaignIdRoute
   '/r/$code': typeof RCodeRoute
@@ -236,6 +245,7 @@ export interface FileRouteTypes {
     | '/reposter'
     | '/reset'
     | '/shoutouts'
+    | '/whatsapp-ads'
     | '/whatsappers'
     | '/campaign/$id'
     | '/r/$code'
@@ -260,6 +270,7 @@ export interface FileRouteTypes {
     | '/reposter'
     | '/reset'
     | '/shoutouts'
+    | '/whatsapp-ads'
     | '/whatsappers'
     | '/campaign/$id'
     | '/r/$code'
@@ -284,6 +295,7 @@ export interface FileRouteTypes {
     | '/reposter'
     | '/reset'
     | '/shoutouts'
+    | '/whatsapp-ads'
     | '/whatsappers'
     | '/campaign/$id'
     | '/r/$code'
@@ -309,6 +321,7 @@ export interface RootRouteChildren {
   ReposterRoute: typeof ReposterRoute
   ResetRoute: typeof ResetRoute
   ShoutoutsRoute: typeof ShoutoutsRoute
+  WhatsappAdsRoute: typeof WhatsappAdsRoute
   WhatsappersRoute: typeof WhatsappersRoute
   CampaignIdRoute: typeof CampaignIdRoute
   RCodeRoute: typeof RCodeRoute
@@ -437,6 +450,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShoutoutsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/whatsapp-ads': {
+      id: '/whatsapp-ads'
+      path: '/whatsapp-ads'
+      fullPath: '/whatsapp-ads'
+      preLoaderRoute: typeof WhatsappAdsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/whatsappers': {
       id: '/whatsappers'
       path: '/whatsappers'
@@ -493,6 +513,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReposterRoute: ReposterRoute,
   ResetRoute: ResetRoute,
   ShoutoutsRoute: ShoutoutsRoute,
+  WhatsappAdsRoute: WhatsappAdsRoute,
   WhatsappersRoute: WhatsappersRoute,
   CampaignIdRoute: CampaignIdRoute,
   RCodeRoute: RCodeRoute,

@@ -543,6 +543,15 @@ describe.skipIf(!on)("database", () => {
     expect([...list("PUBLIC"), ...list("PRIVATE")].filter((t) => t !== "whatsapper_board" && !pinged.has(t))).toEqual([]);
   });
 
+  it("counts each visitor who confirms their age once, for admins only", async () => {
+    const total = async () => Number(await value("select coalesce(sum(visitors), 0) from public.visitor_days")), v = "00000000-0000-4000-9000-0000000000aa";
+    await as(ADMIN); const before = await total();
+    await as(null); await db.query("select public.confirm_age($1)", [v]); await db.query("select public.confirm_age($1)", [v]); await db.query("select public.confirm_age(null)");
+    await refused("select * from public.visitor_days", [], /permission denied/);
+    await as(A); expect(await total()).toBe(0); await refused("insert into public.visitor_days values ('2020-01-01', 9)", [], /permission denied/);
+    await as(ADMIN); expect(await total()).toBe(before + 1);
+  });
+
   it("moderates chat and limits flooding", async () => {
     await as(A);
     for (let i = 0; i < 12; i++) await db.query("select public.post_message('general', $1)", [`m${i}`]);

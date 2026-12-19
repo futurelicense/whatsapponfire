@@ -46,7 +46,7 @@ function Cart({ account }: { account: Account }) {
       <div className="card empty">
         <h3>Your cart is empty</h3>
         <p>Explore the marketplace and select a campaign.</p>
-        <div className="actions centered"><Link className="button primary" to="/shoutouts">Browse ShoutOuts</Link></div>
+        <div className="actions centered"><Link className="button primary" to="/whatsapp-ads">Browse WhatsApp Ads</Link></div>
       </div>
     );
   return (
@@ -57,7 +57,7 @@ function Cart({ account }: { account: Account }) {
         <label className="field">Billing email<input type="email" name="email" required defaultValue={account.email} /></label>
         {unavailable && <p className="warn">Remove the unavailable item to continue.</p>}
         <button className="button primary" type="submit" disabled={unavailable || busy || mode === "off"}>{mode === "off" ? "Payments aren’t switched on yet" : busy ? "Please wait…" : `Pay ${money(total)}`}</button>
-        <Link to="/shoutouts" className="button outline">Continue browsing</Link>
+        <Link to="/whatsapp-ads" className="button outline">Continue browsing</Link>
       </form>
       <div className="card">
         <h3>Order summary</h3>

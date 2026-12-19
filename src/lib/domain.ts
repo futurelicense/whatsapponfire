@@ -98,6 +98,7 @@ export interface AppState {
   contacts: Contact[];
   messages: Message[];
   reports: Report[];
+  visitorDays: { day: string; visitors: number }[];
   mentions: Mention[];
   board: Board;
   rounds: Round[];
@@ -107,7 +108,7 @@ export interface AppState {
   settings: Settings;
 }
 export const emptyState: AppState = {
-  status: "loading", userId: null, accounts: [], partners: [], cart: [], orders: [], items: [], payouts: [], payments: [], refunds: [], banks: [], packages: [], contactPackages: [], contactAccess: [], log: [], reposters: [], campaigns: [], reposts: [], prospects: [], contacts: [], messages: [], reports: [], mentions: [], rounds: [], whatsappers: [], referrals: [], referralDetails: [],
+  status: "loading", userId: null, accounts: [], partners: [], cart: [], orders: [], items: [], payouts: [], payments: [], refunds: [], banks: [], packages: [], contactPackages: [], contactAccess: [], log: [], reposters: [], campaigns: [], reposts: [], prospects: [], contacts: [], messages: [], reports: [], visitorDays: [], mentions: [], rounds: [], whatsappers: [], referrals: [], referralDetails: [],
   board: { round: null, leaders: [], allTime: [], members: 0, paidOut: 0, recent: [] },
   settings: { support: "", influencerCommission: 25, ugcCommission: 20, photoExtra: 0, videoExtra: 0, leadFileRate: 0, leadLinkRate: 0, repostCommission: 20, repostMinFee: 0, repostMinBonus: 0, affiliateMinWithdrawal: 0, guestChat: false, rules: "", mutedRooms: [] },
 };
@@ -135,7 +136,7 @@ export const activePackages = (s: AppState) => s.packages.filter((p) => p.active
 export function quote(s: AppState, sel: Selection): Quote | null {
   if (sel.kind === "shoutout") {
     const p = listInfluencers(s).find((x) => x.id === sel.partnerId), f = FORMATS.find((x) => x.id === sel.format);
-    return p && f ? { title: `${p.name} · ShoutOut`, detail: `${f.label} · 24-hour Status · ${p.city}`, price: p.base + formatExtra(s.settings, f.id) } : null;
+    return p && f ? { title: `${p.name} · WhatsApp Ad`, detail: `${f.label} · 24-hour Status · ${p.city}`, price: p.base + formatExtra(s.settings, f.id) } : null;
   }
   if (sel.kind === "ugc") {
     const c = listCreators(s).find((x) => x.id === sel.partnerId), d = DURATIONS.find((x) => x.id === sel.duration);
