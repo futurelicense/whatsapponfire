@@ -9,3 +9,15 @@ export function visitor(): string {
   } catch { memory ||= crypto.randomUUID(); /* Storage blocked: remembered until reload. */ }
   return memory;
 }
+
+const INVITE = "wof_invite", MONTH = 30 * 24 * 3600_000;
+/** The WhatsApper whose link this browser opened first in the last 30 days, or "". */
+export function invitedBy(): string {
+  try {
+    const [code, at] = (localStorage.getItem(INVITE) ?? "").split(" ");
+    return code && Date.now() - Number(at) < MONTH ? code : "";
+  } catch { return ""; }
+}
+export function rememberInvite(code: string) {
+  try { if (!invitedBy()) localStorage.setItem(INVITE, `${code.toLowerCase()} ${Date.now()}`); } catch { /* Storage blocked: this invite can't be credited. */ }
+}

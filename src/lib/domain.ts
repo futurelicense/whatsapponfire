@@ -13,7 +13,7 @@ export type PayoutStatus = (typeof PAYOUT_STATUSES)[number];
 export type Role = "influencer" | "creator";
 export type ItemKind = "shoutout" | "ugc" | "leads" | "fire" | "repost";
 
-export interface Account { id: string; name: string; email: string; mobile: string; state: string; nick: string; role: "member" | "admin"; suspended: boolean }
+export interface Account { id: string; name: string; email: string; mobile: string; state: string; nick: string; photo: string | null; role: "member" | "admin"; suspended: boolean }
 export interface Partner {
   id: string; ownerId: string | null; role: Role; name: string; city: string; niche: string; contacts: number; views: number; base: number;
   rates: Record<DurationId, number>; portfolio: string; house: boolean; demo: boolean; tier: string; rating: string | null; photo: string | null; status: ApplicationStatus; createdAt: number;
@@ -32,7 +32,7 @@ export interface OrderItem extends Quote {
 }
 export interface OrderRow { id: string; userId: string | null; business: string; email: string; paidAt: number | null; createdAt: number }
 export interface Order extends OrderRow { items: OrderItem[] }
-export interface Payout { id: string; userId: string | null; amount: number; status: PayoutStatus; bankName: string; accountNumber: string; accountName: string; transferReference: string | null; createdAt: number }
+export interface Payout { id: string; userId: string | null; amount: number; source: "work" | "whatsappers"; status: PayoutStatus; bankName: string; accountNumber: string; accountName: string; transferReference: string | null; createdAt: number }
 export interface Payment { reference: string; orderId: string; userId: string | null; amount: number; received: number | null; status: "Pending" | "Paid" | "Failed" | "Review" | "Duplicate"; channel: string | null; mode: "test" | "live"; createdAt: number }
 export interface Refund { id: string; payment: string; itemId: string | null; userId: string | null; amount: number; status: "Processing" | "Needs attention" | "Failed" | "Refunded"; note: string; createdAt: number }
 export interface BankAccount { userId: string; bankCode: string; bankName: string; accountNumber: string; accountName: string }
@@ -54,11 +54,23 @@ export interface Repost {
 /** One person's journey from a reposter's link. Contact details are loaded separately, for the brand and admins only. */
 export interface Prospect { id: string; campaignId: string; repostId: string; clickedAt: number; signedUpAt: number | null; actedAt: number | null; bonus: number; bonusStatus: "None" | "Pending" | "Approved" | "Rejected" }
 export interface Contact { prospectId: string; name: string; phone: string; email: string; flag: string }
-export interface Message { id: string; room: RoomId; userId: string | null; nick: string; text: string; system: boolean; guest: boolean; hidden: boolean; at: number }
+export interface Message { id: string; room: RoomId; userId: string | null; nick: string; text: string; system: boolean; guest: boolean; hidden: boolean; photo: string | null; at: number }
 /** Someone tagged you in chat. */
 export interface Mention { messageId: string; room: RoomId; seen: boolean }
 export interface Report { messageId: string; userId: string }
-export interface Settings { support: string; influencerCommission: number; ugcCommission: number; photoExtra: number; videoExtra: number; leadFileRate: number; leadLinkRate: number; repostCommission: number; repostMinFee: number; repostMinBonus: number; guestChat: boolean; rules: string; mutedRooms: RoomId[] }
+/** WhatsAppers: an admin declares a pot, and each approved referral earns a fixed reward from it. */
+export interface Round { id: string; name: string; pot: number; reward: number; minOrder: number; endsAt: number | null; closedAt: number | null; createdAt: number }
+export interface Leader { id: string; nick: string; photo: string | null; count: number; earned: number; total: number }
+/** Public, worked out by the database: approved referrals and money actually sent. */
+export interface Board {
+  round: { id: string; name: string; pot: number; left: number; reward: number; minOrder: number; endsAt: number | null; open: boolean } | null;
+  leaders: Leader[]; allTime: Leader[]; members: number; paidOut: number; recent: { id: string; nick: string; amount: number }[];
+}
+export interface Whatsapper { userId: string; code: string; clicks: number; joinedAt: number }
+export interface Referral { id: string; referrerId: string | null; roundId: string | null; status: "Signed up" | "Pending" | "Approved" | "Rejected"; reward: number; via: "order" | "repost" | null; note: string; joinedAt: number; qualifiedAt: number | null }
+/** For admins only: who was referred, and anything that looks odd. */
+export interface ReferralDetail { referralId: string; userId: string | null; orderId: string | null; flag: string }
+export interface Settings { support: string; influencerCommission: number; ugcCommission: number; photoExtra: number; videoExtra: number; leadFileRate: number; leadLinkRate: number; repostCommission: number; repostMinFee: number; repostMinBonus: number; affiliateMinWithdrawal: number; guestChat: boolean; rules: string; mutedRooms: RoomId[] }
 
 export interface AppState {
   /** loading until the first full read; error if that read failed. */
@@ -87,11 +99,17 @@ export interface AppState {
   messages: Message[];
   reports: Report[];
   mentions: Mention[];
+  board: Board;
+  rounds: Round[];
+  whatsappers: Whatsapper[];
+  referrals: Referral[];
+  referralDetails: ReferralDetail[];
   settings: Settings;
 }
 export const emptyState: AppState = {
-  status: "loading", userId: null, accounts: [], partners: [], cart: [], orders: [], items: [], payouts: [], payments: [], refunds: [], banks: [], packages: [], contactPackages: [], contactAccess: [], log: [], reposters: [], campaigns: [], reposts: [], prospects: [], contacts: [], messages: [], reports: [], mentions: [],
-  settings: { support: "", influencerCommission: 25, ugcCommission: 20, photoExtra: 0, videoExtra: 0, leadFileRate: 0, leadLinkRate: 0, repostCommission: 20, repostMinFee: 0, repostMinBonus: 0, guestChat: false, rules: "", mutedRooms: [] },
+  status: "loading", userId: null, accounts: [], partners: [], cart: [], orders: [], items: [], payouts: [], payments: [], refunds: [], banks: [], packages: [], contactPackages: [], contactAccess: [], log: [], reposters: [], campaigns: [], reposts: [], prospects: [], contacts: [], messages: [], reports: [], mentions: [], rounds: [], whatsappers: [], referrals: [], referralDetails: [],
+  board: { round: null, leaders: [], allTime: [], members: 0, paidOut: 0, recent: [] },
+  settings: { support: "", influencerCommission: 25, ugcCommission: 20, photoExtra: 0, videoExtra: 0, leadFileRate: 0, leadLinkRate: 0, repostCommission: 20, repostMinFee: 0, repostMinBonus: 0, affiliateMinWithdrawal: 0, guestChat: false, rules: "", mutedRooms: [] },
 };
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
@@ -157,13 +175,13 @@ export function myJobs(s: AppState): OrderItem[] {
   return s.items.filter((i) => i.partnerId !== null && mine.has(i.partnerId));
 }
 export const isPartner = (s: AppState) => myJobs(s).length > 0 || s.partners.some((p) => p.ownerId !== null && p.ownerId === s.userId && p.status === "Approved");
-export const myPayouts = (s: AppState) => s.payouts.filter((w) => w.userId !== null && w.userId === s.userId);
+export const myPayouts = (s: AppState, source: Payout["source"]) => s.payouts.filter((w) => w.source === source && w.userId !== null && w.userId === s.userId);
 export function myEarnings(s: AppState) {
   const jobs = myJobs(s), completed = jobs.filter((i) => i.status === "Completed"), reposts = myReposts(s);
   const lifetime = sum(completed.map(net)) + sum(reposts.map((r) => r.net));
   return {
     lifetime, completed: completed.length + reposts.filter((r) => r.status === "Approved").length,
-    available: lifetime - sum(myPayouts(s).filter((w) => w.status !== "Rejected").map((w) => w.amount)),
+    available: lifetime - sum(myPayouts(s, "work").filter((w) => w.status !== "Rejected").map((w) => w.amount)),
     pending: sum(jobs.filter((i) => isLive(i) && i.status !== "Completed").map(net)) + sum(reposts.map((r) => pendingOn(s, r))),
   };
 }
@@ -179,6 +197,21 @@ export const campaignCost = (c: { fee: number; slots: number; bonus: number; max
 /** What a reposter could still get for proof and sign-ups already sent in. */
 const pendingOn = (s: AppState, r: Repost) =>
   share((r.status === "In review" ? r.fee : 0) + sum(s.prospects.filter((p) => p.repostId === r.id && p.bonusStatus === "Pending").map((p) => p.bonus)), r.commission);
+
+/* ---------- WhatsAppers ---------- */
+
+export const myWhatsapper = (s: AppState) => s.whatsappers.find((w) => w.userId === s.userId) ?? null;
+export const myReferrals = (s: AppState) => s.referrals.filter((r) => r.referrerId !== null && r.referrerId === s.userId);
+export function myWallet(s: AppState) {
+  const mine = myReferrals(s), total = (status: Referral["status"]) => sum(mine.filter((r) => r.status === status).map((r) => r.reward));
+  return { earned: total("Approved"), pending: total("Pending"), available: total("Approved") - sum(myPayouts(s, "whatsappers").filter((w) => w.status !== "Rejected").map((w) => w.amount)) };
+}
+const LEVELS = [{ at: 0, name: "Matchstick" }, { at: 1, name: "Spark" }, { at: 5, name: "Blaze" }, { at: 15, name: "Inferno" }, { at: 40, name: "Wildfire" }, { at: 100, name: "Legend" }];
+/** Levels come from all approved referrals, so they carry over between rounds. */
+export function level(total: number) {
+  const index = LEVELS.filter((l) => total >= l.at).length - 1, next = LEVELS[index + 1] ?? null;
+  return { index, name: LEVELS[index]!.name, next, progress: next ? (total - LEVELS[index]!.at) / (next.at - LEVELS[index]!.at) : 1 };
+}
 
 /** Ended repost campaigns return what wasn't spent, so count only what was kept. */
 const kept = (s: AppState, i: OrderItem) => i.price - sum(s.refunds.filter((r) => r.itemId === i.id).map((r) => r.amount));

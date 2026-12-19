@@ -101,7 +101,7 @@ export function SettingsForm() {
     void run(() => admin.saveSettings({
       support: v.text("support"), rules: v.text("rules"), influencerCommission: v.number("influencer"), ugcCommission: v.number("ugc"),
       photoExtra: v.number("photo"), videoExtra: v.number("video"), leadFileRate: v.number("file"), leadLinkRate: v.number("link"),
-      repostCommission: v.number("repostCommission"), repostMinFee: v.number("repostFee"), repostMinBonus: v.number("repostBonus"), guestChat: v.checked("guestChat"),
+      repostCommission: v.number("repostCommission"), repostMinFee: v.number("repostFee"), repostMinBonus: v.number("repostBonus"), affiliateMinWithdrawal: v.number("affiliateMin"), guestChat: v.checked("guestChat"),
     }), "Settings saved");
   }
   const number = (label: string, name: string, value: number, min = 0, max?: number) => <Field label={label} name={name} type="number" required min={min} max={max} step={1} defaultValue={value} />;
@@ -112,7 +112,7 @@ export function SettingsForm() {
         <div className="formrow">{number("ShoutOut photo extra (₦)", "photo", s.photoExtra)}{number("ShoutOut video extra (₦)", "video", s.videoExtra)}</div>
         <div className="formrow">{number("Usual price per contact, numbers (₦)", "file", s.leadFileRate, 2)}{number("Usual price per contact, with link (₦)", "link", s.leadLinkRate, 2)}</div>
         <div className="formrow">{number("Repost commission (%)", "repostCommission", s.repostCommission, 0, 100)}{number("Lowest repost fee (₦)", "repostFee", s.repostMinFee, 1)}</div>
-        <div className="formrow">{number("Lowest sign-up bonus (₦)", "repostBonus", s.repostMinBonus)}</div>
+        <div className="formrow">{number("Lowest sign-up bonus (₦)", "repostBonus", s.repostMinBonus)}{number("Smallest WhatsAppers withdrawal (₦)", "affiliateMin", s.affiliateMinWithdrawal, 1)}</div>
         <Field label="Support email (shown in the footer)" name="support" type="email" required defaultValue={s.support} />
         <label className="field">Community rules (shown in chat)<textarea name="rules" maxLength={500} defaultValue={s.rules} /></label>
         <label className="check"><input type="checkbox" name="guestChat" defaultChecked={s.guestChat} /> Let guests chat without an account (no links or tags)</label>

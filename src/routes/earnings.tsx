@@ -1,12 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { BankModal, WithdrawModal } from "@/components/wallet";
 import { RequireAccount } from "@/components/RequireAccount";
 import { DataTable, Modal, PageHead, pageTitle, Row, SafeLink, SectionHead, Stat, StatusChip } from "@/components/ui";
 import { useUi } from "@/components/ui-provider";
-import { requestPayout, startJob, submitProof } from "@/lib/api";
+import { startJob, submitProof } from "@/lib/api";
 import { isPartner, myEarnings, myJobs, myPayouts, net } from "@/lib/domain";
 import { date, money } from "@/lib/format";
-import { fetchBanks, saveBankAccount } from "@/lib/payments";
 import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/earnings")({ head: () => pageTitle("Jobs & earnings"), component: Earnings });
@@ -25,7 +25,7 @@ function Workspace() {
   const partner = useStore(isPartner);
   const jobs = useStore(myJobs);
   const balance = useStore(myEarnings);
-  const payouts = useStore(myPayouts);
+  const payouts = useStore((s) => myPayouts(s, "work"));
   const bank = useStore((s) => s.banks.find((b) => b.userId === s.userId));
   const [editingBank, setEditingBank] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -37,11 +37,6 @@ function Workspace() {
     const form = new FormData(e.currentTarget);
     const url = String(form.get("url")), note = String(form.get("note"));
     if (await run(() => submitProof(openId!, url, note), "Delivery submitted for review")) setOpenId(null);
-  }
-  async function withdraw(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const amount = Number(new FormData(e.currentTarget).get("amount"));
-    if (await run(() => requestPayout(amount), "Withdrawal requested")) setWithdrawing(false);
   }
 
   if (!partner)
@@ -76,7 +71,7 @@ function Workspace() {
           cells: [item.title, item.business, money(net(item)), <StatusChip status={item.status} />, <button className="button outline small" onClick={() => setOpenId(item.id)} aria-label={`Open job ${item.title} for ${item.business}`}>Open job</button>],
         }))}
       />
-      <p className="meta gap">Repost fees and bonuses are included in your balance. <Link className="green" to="/reposter">Open reposter hub</Link></p>
+      <p className="meta gap">Repost fees and bonuses are included in your balance. <Link className="green" to="/reposter">Open reposter hub</Link>. Referral rewards have their own wallet. <Link className="green" to="/whatsappers">Open WhatsAppers</Link></p>
       <SectionHead title="Payouts" sub="Our team reviews each request." />
       <DataTable head={["Reference", "Requested", "Amount", "Account", "Status"]} empty="No payouts requested yet." rows={payouts.map((w) => ({ key: w.id, cells: [w.id, date(w.createdAt), money(w.amount), `${w.bankName} ••••${w.accountNumber.slice(-4)}`, <StatusChip status={w.status} />] }))} />
 
@@ -107,44 +102,7 @@ function Workspace() {
         </Modal>
       )}
       {editingBank && <BankModal onClose={() => setEditingBank(false)} />}
-      {withdrawing && bank && (
-        <Modal label="Withdraw balance" onClose={() => setWithdrawing(false)}>
-          <h2>Withdraw balance</h2>
-          <p>Available: {money(balance.available)}. We’ll send it to {bank.accountName}, {bank.bankName} {bank.accountNumber}.</p>
-          <form className="fields gap" onSubmit={withdraw}>
-            <label className="field">Amount (₦)<input type="number" name="amount" min={1} max={balance.available} step={1} required defaultValue={balance.available} /></label>
-            <button type="submit" disabled={busy} className="button primary">Request withdrawal</button>
-          </form>
-        </Modal>
-      )}
+      {withdrawing && bank && <WithdrawModal bank={bank} available={balance.available} source="work" onClose={() => setWithdrawing(false)} />}
     </>
-  );
-}
-
-function BankModal({ onClose }: { onClose: () => void }) {
-  const { run, busy, toast } = useUi();
-  const [banks, setBanks] = useState<{ code: string; name: string }[] | null>(null);
-  useEffect(() => { void run(async () => setBanks(await fetchBanks())).then((ok) => { if (!ok) onClose(); }); }, []);
-  async function save(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    let name = "";
-    if (await run(async () => { name = await saveBankAccount(String(form.get("code")), String(form.get("number"))); })) {
-      toast(`Saved. Account name: ${name}`);
-      onClose();
-    }
-  }
-  return (
-    <Modal label="Bank account" onClose={onClose}>
-      <h2>Bank account</h2>
-      <p>We check the account with your bank before saving it.</p>
-      {!banks ? <p role="status">Loading banks…</p> : (
-        <form className="fields gap" onSubmit={save}>
-          <label className="field">Bank<select name="code" required defaultValue=""><option value="">Select your bank</option>{banks.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}</select></label>
-          <label className="field">Account number<input name="number" required inputMode="numeric" pattern="[0-9]{10}" maxLength={10} title="10 digits" autoComplete="off" /></label>
-          <button className="button primary" type="submit" disabled={busy}>{busy ? "Checking…" : "Check and save"}</button>
-        </form>
-      )}
-    </Modal>
   );
 }

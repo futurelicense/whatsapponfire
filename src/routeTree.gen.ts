@@ -26,8 +26,10 @@ import { Route as RepostRouteImport } from './routes/repost'
 import { Route as ReposterRouteImport } from './routes/reposter'
 import { Route as ResetRouteImport } from './routes/reset'
 import { Route as ShoutoutsRouteImport } from './routes/shoutouts'
+import { Route as WhatsappersRouteImport } from './routes/whatsappers'
 import { Route as CampaignIdRouteImport } from './routes/campaign.$id'
 import { Route as RCodeRouteImport } from './routes/r.$code'
+import { Route as WCodeRouteImport } from './routes/w.$code'
 import { Route as ApiPaystackWebhookRouteImport } from './routes/api/paystack/webhook'
 
 const IndexRoute = IndexRouteImport.update({
@@ -115,6 +117,11 @@ const ShoutoutsRoute = ShoutoutsRouteImport.update({
   path: '/shoutouts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WhatsappersRoute = WhatsappersRouteImport.update({
+  id: '/whatsappers',
+  path: '/whatsappers',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CampaignIdRoute = CampaignIdRouteImport.update({
   id: '/campaign/$id',
   path: '/campaign/$id',
@@ -123,6 +130,11 @@ const CampaignIdRoute = CampaignIdRouteImport.update({
 const RCodeRoute = RCodeRouteImport.update({
   id: '/r/$code',
   path: '/r/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WCodeRoute = WCodeRouteImport.update({
+  id: '/w/$code',
+  path: '/w/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPaystackWebhookRoute = ApiPaystackWebhookRouteImport.update({
@@ -149,8 +161,10 @@ export interface FileRoutesByFullPath {
   '/reposter': typeof ReposterRoute
   '/reset': typeof ResetRoute
   '/shoutouts': typeof ShoutoutsRoute
+  '/whatsappers': typeof WhatsappersRoute
   '/campaign/$id': typeof CampaignIdRoute
   '/r/$code': typeof RCodeRoute
+  '/w/$code': typeof WCodeRoute
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
 }
 export interface FileRoutesByTo {
@@ -171,8 +185,10 @@ export interface FileRoutesByTo {
   '/reposter': typeof ReposterRoute
   '/reset': typeof ResetRoute
   '/shoutouts': typeof ShoutoutsRoute
+  '/whatsappers': typeof WhatsappersRoute
   '/campaign/$id': typeof CampaignIdRoute
   '/r/$code': typeof RCodeRoute
+  '/w/$code': typeof WCodeRoute
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
 }
 export interface FileRoutesById {
@@ -194,8 +210,10 @@ export interface FileRoutesById {
   '/reposter': typeof ReposterRoute
   '/reset': typeof ResetRoute
   '/shoutouts': typeof ShoutoutsRoute
+  '/whatsappers': typeof WhatsappersRoute
   '/campaign/$id': typeof CampaignIdRoute
   '/r/$code': typeof RCodeRoute
+  '/w/$code': typeof WCodeRoute
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
 }
 export interface FileRouteTypes {
@@ -218,8 +236,10 @@ export interface FileRouteTypes {
     | '/reposter'
     | '/reset'
     | '/shoutouts'
+    | '/whatsappers'
     | '/campaign/$id'
     | '/r/$code'
+    | '/w/$code'
     | '/api/paystack/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -240,8 +260,10 @@ export interface FileRouteTypes {
     | '/reposter'
     | '/reset'
     | '/shoutouts'
+    | '/whatsappers'
     | '/campaign/$id'
     | '/r/$code'
+    | '/w/$code'
     | '/api/paystack/webhook'
   id:
     | '__root__'
@@ -262,8 +284,10 @@ export interface FileRouteTypes {
     | '/reposter'
     | '/reset'
     | '/shoutouts'
+    | '/whatsappers'
     | '/campaign/$id'
     | '/r/$code'
+    | '/w/$code'
     | '/api/paystack/webhook'
   fileRoutesById: FileRoutesById
 }
@@ -285,8 +309,10 @@ export interface RootRouteChildren {
   ReposterRoute: typeof ReposterRoute
   ResetRoute: typeof ResetRoute
   ShoutoutsRoute: typeof ShoutoutsRoute
+  WhatsappersRoute: typeof WhatsappersRoute
   CampaignIdRoute: typeof CampaignIdRoute
   RCodeRoute: typeof RCodeRoute
+  WCodeRoute: typeof WCodeRoute
   ApiPaystackWebhookRoute: typeof ApiPaystackWebhookRoute
 }
 
@@ -411,6 +437,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShoutoutsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/whatsappers': {
+      id: '/whatsappers'
+      path: '/whatsappers'
+      fullPath: '/whatsappers'
+      preLoaderRoute: typeof WhatsappersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/campaign/$id': {
       id: '/campaign/$id'
       path: '/campaign/$id'
@@ -423,6 +456,13 @@ declare module '@tanstack/react-router' {
       path: '/r/$code'
       fullPath: '/r/$code'
       preLoaderRoute: typeof RCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/w/$code': {
+      id: '/w/$code'
+      path: '/w/$code'
+      fullPath: '/w/$code'
+      preLoaderRoute: typeof WCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/paystack/webhook': {
@@ -453,8 +493,10 @@ const rootRouteChildren: RootRouteChildren = {
   ReposterRoute: ReposterRoute,
   ResetRoute: ResetRoute,
   ShoutoutsRoute: ShoutoutsRoute,
+  WhatsappersRoute: WhatsappersRoute,
   CampaignIdRoute: CampaignIdRoute,
   RCodeRoute: RCodeRoute,
+  WCodeRoute: WCodeRoute,
   ApiPaystackWebhookRoute: ApiPaystackWebhookRoute,
 }
 export const routeTree = rootRouteImport

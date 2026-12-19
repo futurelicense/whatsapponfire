@@ -6,6 +6,7 @@ import { useUi } from "@/components/ui-provider";
 import { ROOMS, type RoomId } from "@/lib/catalog";
 import { postGuestMessage, postMessage, reportMessage, seeMentions, setNick } from "@/lib/api";
 import { currentAccount, unseenMentions } from "@/lib/domain";
+import { photoUrl } from "@/lib/images";
 import { oneOf, time } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import { visitor } from "@/lib/visitor";
@@ -75,7 +76,7 @@ function Chat() {
           <div className="chatlog" ref={log} role="log" aria-live="polite" tabIndex={0} aria-label={`Messages in ${room.name}`}>
             {messages.map((m) => (
               <div className={`message ${tagged.has(m.id) ? "tagged" : ""}`} key={m.id}>
-                <span className="message-avatar" aria-hidden="true">{m.nick.slice(0, 2).toUpperCase()}</span>
+                {m.photo ? <img className="message-avatar" src={photoUrl(m.photo)} alt="" loading="lazy" /> : <span className="message-avatar" aria-hidden="true">{m.nick.slice(0, 2).toUpperCase()}</span>}
                 <div className="message-text">
                   <strong>{m.nick}</strong> {m.system && <Chip>Moderator</Chip>}{m.guest && <Chip neutral>Guest</Chip>}<span className="time">{time(m.at)}</span>
                   <p><MessageText text={m.text} me={account?.nick} /></p>

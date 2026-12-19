@@ -4,15 +4,9 @@ import { useUi } from "@/components/ui-provider";
 import { admin, UserError } from "@/lib/api";
 import { LEAD_CITIES, LEAD_INTERESTS } from "@/lib/catalog";
 import { shortOrders, type ContactPackage } from "@/lib/domain";
-import { count, date, money } from "@/lib/format";
+import { count, date, findNumbers, money } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import { Field, Panel, values } from "./shared";
-
-/** Finds phone numbers in pasted text or a CSV, one per line, ignoring names and other columns. */
-function findNumbers(text: string): string[] {
-  return text.split(/\r?\n/).filter((line) => /\d/.test(line)).map((line) =>
-    line.split(/[,;\t|"]/).map((cell) => cell.trim()).find((cell) => /^[+(]?[\d\s().-]+$/.test(cell) && cell.replace(/\D/g, "").length >= 10) ?? line.slice(0, 60));
-}
 
 export function ContactPackages() {
   const { run, busy, toast } = useUi();
@@ -98,7 +92,7 @@ export function ContactPackages() {
       {loading && (
         <Modal label="Add numbers" onClose={() => setLoadingId(null)}>
           <h2>Add numbers</h2>
-          <p>{loading.city} · {loading.interest}. One number per line, as 0803…, 234… or +234…. Repeats are skipped.</p>
+          <p>{loading.city} · {loading.interest}. Separate numbers with new lines, commas or spaces, as 0803…, 234… or +234…. Repeats are skipped.</p>
           <form className="fields gap" onSubmit={add}>
             <label className="field">Paste numbers<textarea name="numbers" placeholder={"08031234567\n+2348091234567"} /></label>
             <label className="field">Or choose a CSV or text file<input name="file" type="file" accept=".csv,.txt,text/csv,text/plain" /></label>

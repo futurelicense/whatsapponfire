@@ -1,6 +1,6 @@
 // Runs against the real database inside transactions that are always rolled back.
 // Skipped when .env.local has no database password.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -94,7 +94,7 @@ describe.skipIf(!on)("database", () => {
 
   it("every admin function checks for admin", async () => {
     const fns = await rows("select prosrc from pg_proc where pronamespace = 'public'::regnamespace and proname like 'admin_%'");
-    expect(fns).toHaveLength(34);
+    expect(fns).toHaveLength(39);
     fns.forEach((f) => expect(f.prosrc).toContain("private.require_admin()"));
   });
 
@@ -428,6 +428,119 @@ describe.skipIf(!on)("database", () => {
     await as(A); await refused(put, [], /row-level security/); await refused(set, ["x/y.jpg"], /Only admins/);
     await as(ADMIN); await refused(set, ["x/y.jpg"], /didn’t upload/); await db.query(put); await db.query(set, ["x/y.jpg"]);
     await as(null); expect(await value("select count(*)::int from public.partners where photo = 'x/y.jpg'")).toBe(1);
+  });
+
+  /** P is a WhatsApper in an open round (pot ₦1,000, ₦500 each, orders from ₦1,000). */
+  const round = { name: "Test round", pot: 1000, reward: 500, minOrder: 1000, endsAt: "" };
+  const save = "select public.admin_save_round($1, $2)", decideRef = "select public.admin_decide_referrals($1, $2, $3)", board = "select public.whatsapper_board()";
+  const friend = (n: number) => `00000000-0000-4000-8000-00000000010${n}`;
+  async function whatsapper() {
+    await system(); await db.query("update public.affiliate_rounds set closed_at = now() where closed_at is null"); // Only inside this rolled-back test.
+    await as(P); await db.query("select public.join_whatsappers()"); await db.query("select public.join_whatsappers()");
+    const code = await value("select code from public.whatsappers");
+    await as(ADMIN); const id = await value(save, [null, round]);
+    return { code, id };
+  }
+  const invite = async (n: number, ref: unknown, mobile = `0809000000${n}`) => { await system(); await db.query("insert into auth.users (id, email, raw_user_meta_data, aud, role) values ($1, $2, $3, 'authenticated', 'authenticated')", [friend(n), `friend${n}@example.invalid`, { name: `Friend ${n}`, mobile, state: "Lagos", ref }]); return friend(n); };
+  /** This person buys a Fire package priced at the given amount. */
+  async function buys(who: string, price: number, mode = "live") {
+    await system(); await db.query("update public.packages set price = $1 where id = 'spark'", [price]);
+    await as(who); await db.query(add, [{ kind: "fire", packageId: "spark" }, brief]); const order = await value(pay, [price]);
+    const { reference } = await value("select public.start_payment($1, $2)", [order, mode]) as { reference: string };
+    expect(await report(reference, "success", price * 100)).toBe("Paid");
+    return { order, reference };
+  }
+  const referrals = async () => { await as(P); return rows("select status, reward, via from public.referrals order by joined_at, qualified_at nulls last, id"); };
+
+  it("counts a referral on the first real order, never on sign-up, and never past the pot", async () => {
+    const { code, id } = await whatsapper();
+    await as(ADMIN); await refused(save, [null, round], /Close the open round/); await refused(save, [id, { ...round, pot: 900 }], /only go up/);
+    await as(A); await refused(save, [null, round], /Only admins/); await refused("select * from private.whatsapper_clicks", [], /permission denied/);
+    const track = "select public.track_invite($1, $2)";
+    await as(null); for (const n of [1, 1, 2]) expect(await value(track, [code, person(n)])).toBe("clicked"); expect(await value(track, ["nope", person(1)])).toBe("closed");
+    expect(await value("select public.whatsapper_invite($1)", [code])).toHaveProperty("nick");
+    await as(P); expect(await value(track, [code, person(3)])).toBe("own"); expect(await value("select clicks from public.whatsappers")).toBe(2);
+    const one = await invite(1, code), two = await invite(2, code), three = await invite(3, code); await invite(4, "no-such-code");
+    expect(await referrals()).toHaveLength(3); expect((await referrals()).every((r) => r.status === "Signed up" && r.reward === 0)).toBe(true);
+    await as(P); expect(await rows("select * from public.referral_details")).toHaveLength(0); expect(await rows("select * from public.affiliate_rounds")).toHaveLength(0);
+    await buys(one, 900); expect((await referrals()).filter((r) => r.status === "Pending")).toHaveLength(0); // too small
+    await buys(one, 1000); await buys(one, 1000); expect((await referrals()).filter((r) => r.status === "Pending")).toEqual([{ status: "Pending", reward: 500, via: "order" }]); // once only
+    await buys(two, 2000); await buys(three, 5000); // the pot is empty by now
+    expect((await referrals()).filter((r) => r.status === "Pending")).toHaveLength(2);
+    await as(null); expect(await value(board)).toMatchObject({ round: { pot: 1000, left: 0, open: true }, leaders: [] }); // nothing shown until approved
+    // Raising the pot lets the third person count on their next order.
+    await as(ADMIN); await db.query(save, [id, { ...round, pot: 1500 }]); await buys(three, 1000);
+    expect((await referrals()).filter((r) => r.status === "Pending")).toHaveLength(3);
+    await as(ADMIN); await refused("select public.admin_delete_user($1)", [P], /waiting for a decision/);
+    await db.query("select public.admin_close_round($1)", [id]); await refused(save, [id, { ...round, pot: 9000 }], /has ended/);
+    const late = await invite(5, code); await buys(late, 5000); expect((await referrals()).filter((r) => r.status === "Pending")).toHaveLength(3);
+    await as(null); expect(await value(board)).toMatchObject({ round: { open: false } });
+  });
+
+  it("keeps referral money in its own wallet, with a minimum, and undoes refunded orders", async () => {
+    const { code } = await whatsapper();
+    await system(); await db.query("update public.settings set affiliate_min_withdrawal = 500");
+    const one = await invite(1, code), two = await invite(2, code, "08012345678"); // two has P's own number
+    const first = await buys(one, 1000), second = await buys(two, 1000, "test");
+    await as(ADMIN);
+    const all = await rows("select r.id, d.flag, d.user_id from public.referrals r join public.referral_details d on d.referral_id = r.id where r.status = 'Pending'");
+    expect(all.find((x) => x.user_id === one).flag).toBe(""); expect(all.find((x) => x.user_id === two).flag).toMatch(/Test payment · Same phone as the referrer/);
+    const ids = { one: all.find((x) => x.user_id === one).id, two: all.find((x) => x.user_id === two).id };
+    // Refunded before a decision: the reward returns to the pot.
+    const refund = async (order: unknown) => { await as(ADMIN); const item = await value("select id from public.order_items where order_id = $1", [order]); return value("select public.admin_start_refund($1, null, '')", [item]); };
+    await refund(second.order); expect(await value("select status from public.referrals where id = $1", [ids.two])).toBe("Signed up"); expect(await value(board)).toMatchObject({ round: { left: 500 } });
+    await as(P); await refused(decideRef, [[ids.one], true, ""], /Only admins/);
+    await as(ADMIN); await refused(decideRef, [[ids.one], false, " "], /reason/); await db.query(decideRef, [[ids.one], true, ""]); await refused(decideRef, [[ids.one], true, ""], /already been decided/);
+    await as(null); expect(await value(board)).toMatchObject({ leaders: [{ id: P, count: 1, earned: 500, total: 1 }], paidOut: 0 });
+    const cash = "select public.request_payout($1, 'whatsappers')";
+    await as(P); await db.query("select public.save_bank_account($1, '058', 'GTBank', '0001234567', 'P')", [TOKEN]);
+    await refused(cash, [499], /smallest WhatsAppers withdrawal is ₦500/); await refused(cash, [501], /more than/); await refused("select public.request_payout(1)", [], /more than/); // not partner money
+    await db.query(cash, [500]); await refused(cash, [500], /more than/);
+    // Refunded after approval: marked, and it can't be taken back while a withdrawal holds it.
+    await refund(first.order); expect(await value("select flag from public.referral_details where referral_id = $1", [ids.one])).toBe("The order was refunded");
+    const reverse = "select public.admin_reverse_referral($1, 'Refunded')"; await refused(reverse, [ids.one], /Reject their payout first/);
+    const wdr = await value("select id from public.payouts where source = 'whatsappers' and user_id = $1", [P]), set = "select public.admin_set_payout_status($1, $2, $3)";
+    await db.query(set, [wdr, "Rejected", null]); await db.query(set, [wdr, "Requested", null]); await db.query(set, [wdr, "Rejected", null]);
+    await db.query(reverse, [ids.one]); await refused(set, [wdr, "Requested", null], /no longer have enough/);
+    await as(P); await refused(cash, [500], /more than/); await as(null); expect(await value(board)).toMatchObject({ leaders: [] });
+  });
+
+  it("counts an approved repost, and shows a paid cash-out publicly", async () => {
+    const { code } = await whatsapper(); // P refers a friend who becomes a reposter for A's campaign
+    const one = await invite(1, code);
+    await as(one); await db.query("select public.apply_as_partner($1)", [application]);
+    await as(ADMIN); await db.query("select public.admin_set_partner_status((select id from public.partners where owner_id = $1), 'Approved')", [one]);
+    await as(one); await db.query("select public.apply_as_reposter('Status', 400)"); await as(ADMIN); await db.query("select public.admin_set_reposter_status($1, 'Approved')", [one]);
+    await as(A); const order = await value(create, [campaign, 1200]), id = await value("select id from public.repost_campaigns"); await report(await start(order), "success", 120_000);
+    await as(ADMIN); await db.query("select public.admin_launch_campaign($1)", [id]);
+    await as(one); await db.query(join, [id]); const repost = await value("select id from public.reposts"), shot = `${one}/s.jpg`;
+    await system(); await db.query("insert into storage.objects (bucket_id, name) values ('proofs', $1)", [shot]);
+    await as(one); await db.query("select public.submit_repost_proof($1, $2, 30, '')", [repost, shot]);
+    expect((await referrals())[0].status).toBe("Signed up");
+    await as(ADMIN); await db.query("select public.admin_decide_repost($1, 'Approved', '')", [repost]);
+    expect((await referrals())[0]).toEqual({ status: "Pending", reward: 500, via: "repost" });
+    await system(); await db.query("update public.settings set affiliate_min_withdrawal = 100");
+    await as(ADMIN); await db.query(decideRef, [await (async () => [await value("select id from public.referrals where status = 'Pending' and referrer_id = $1", [P])])(), true, ""]);
+    await as(P); await db.query("select public.save_bank_account($1, '058', 'GTBank', '0001234567', 'P')", [TOKEN]); await db.query("select public.request_payout(300, 'whatsappers')");
+    const wdr = await value("select id from public.payouts"); await as(null); expect((await value(board) as { recent: unknown[] }).recent).toEqual([]);
+    await as(ADMIN); for (const st of ["Approved", "Paid"]) await db.query("select public.admin_set_payout_status($1, $2, 'T1')", [wdr, st]);
+    await as(null); expect(await value(board)).toMatchObject({ paidOut: 300, recent: [{ amount: 300 }] });
+  });
+
+  it("lets members change only their own picture", async () => {
+    const put = "insert into storage.objects (bucket_id, name) values ('avatars', $1)", set = "select public.set_my_photo($1)";
+    await as(A); await refused(put, [`${P}/x.jpg`], /row-level security/); await refused(set, [`${P}/x.jpg`], /didn’t upload/); await refused(set, [`${A}/x.jpg`], /didn’t upload/);
+    await db.query(put, [`${A}/x.jpg`]); await db.query(set, [`${A}/x.jpg`]);
+    await as(null); await refused(put, [`${A}/y.jpg`], /row-level security|permission denied/); expect(await rows("select * from public.member_photos($1)", [[A]])).toEqual([]); // hasn't chatted
+    await as(A); await db.query("select public.post_message('general', 'hi')"); await as(null); expect(await rows("select photo from public.member_photos($1)", [[A, P]])).toEqual([{ photo: `${A}/x.jpg` }]);
+    await as(A); await db.query(put, [`${A}/0.jpg`]); for (let i = 1; i < 9; i++) await db.query(put, [`${A}/${i}.jpg`]); await refused(put, [`${A}/10.jpg`], /row-level security/);
+    await as(ADMIN); await db.query("select public.admin_remove_user_photo($1)", [A]); await as(A); expect(await value("select photo from public.profiles")).toBeNull();
+  });
+
+  it("sends a live update for every table the app reads", async () => {
+    const store = readFileSync("src/lib/store.ts", "utf8"), list = (name: string) => [...store.match(new RegExp(`const ${name}: Table\\[\\] = \\[([^\\]]+)\\]`))![1]!.matchAll(/"(\w+)"/g)].map((m) => m[1]!);
+    await system(); const pinged = new Set((await rows("select distinct c.relname t from pg_trigger g join pg_class c on c.oid = g.tgrelid where g.tgname = 'ping' and g.tgenabled <> 'D'")).map((x) => x.t));
+    expect([...list("PUBLIC"), ...list("PRIVATE")].filter((t) => t !== "whatsapper_board" && !pinged.has(t))).toEqual([]);
   });
 
   it("moderates chat and limits flooding", async () => {

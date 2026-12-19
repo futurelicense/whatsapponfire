@@ -3,6 +3,7 @@ import { STATES } from "@/lib/catalog";
 import { currentAccount, normalizePhone, signUpProblem } from "@/lib/domain";
 import { getState, openSession } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
+import { invitedBy } from "@/lib/visitor";
 import { Modal } from "./ui";
 import { useUi } from "./ui-provider";
 
@@ -46,7 +47,7 @@ export function AuthModal({ onClose, onDone }: { onClose: () => void; onDone: ()
         return setSentTo(email);
       }
       const { data, error } = mode === "signup"
-        ? await supabase.auth.signUp({ email, password, options: { data: { name: get("name").trim(), mobile: normalizePhone(get("mobile")), state: get("state") }, emailRedirectTo: location.origin } })
+        ? await supabase.auth.signUp({ email, password, options: { data: { name: get("name").trim(), mobile: normalizePhone(get("mobile")), state: get("state"), ref: invitedBy() }, emailRedirectTo: location.origin } })
         : await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
       if (!data.session) return setSentTo(email);

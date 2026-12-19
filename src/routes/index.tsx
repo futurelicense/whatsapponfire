@@ -1,8 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Clapperboard, Flame, Megaphone, Repeat2, TrendingUp, Users } from "lucide-react";
+import { Clapperboard, Flame, Megaphone, Repeat2, Trophy, Users } from "lucide-react";
 import { InfluencerCard } from "@/components/cards";
 import { Loaded } from "@/components/RequireAccount";
 import { SectionHead } from "@/components/ui";
+import { Countdown, PotMeter } from "@/components/whatsappers";
+import { BRAND } from "@/lib/catalog";
 import { activePackages, listCreators, listInfluencers } from "@/lib/domain";
 import { money } from "@/lib/format";
 import { useStore } from "@/lib/store";
@@ -21,27 +23,40 @@ function Home() {
     { to: "/audience", icon: Users, title: "Audience Builder", text: "Acquire relevant prospects through permission-based campaigns.", from: Math.min(...contacts.map((p) => Math.min(p.rateFile, p.rateLink) * p.minOrder)) },
     { to: "/fire", icon: Flame, title: "Fire Campaigns", text: "Create content, distribute it and reach interested prospects in one package.", from: Math.min(...packages.map((p) => p.price)) },
   ] as const;
+  const board = useStore((s) => s.board), round = board.round?.open ? board.round : null;
   const repostFee = useStore((s) => s.settings.repostMinFee);
   return (
     <>
       <div className="hero">
         <div className="herocopy">
-          <div className="eyebrow">Create. Distribute. Convert.</div>
-          <h1>Put your business <span className="green">on fire.</span></h1>
-          <p>Get seen by real audiences. Tell your story with creator-led video ads. Turn attention into conversations on WhatsApp.</p>
+          <div className="eyebrow">WhatsAppers · Share. Refer. Earn.</div>
+          <h1>Share the fire. <span className="green">Cash out.</span></h1>
+          <p>{round ? `Invite people to ${BRAND.full} and earn ${money(round.reward)} for each genuine referral, until the pot runs out.` : `Invite people to ${BRAND.full} with your own link and earn from each declared pot.`}</p>
           <div className="actions">
-            <Link className="button primary" to="/shoutouts">Start advertising</Link>
+            <Link className="button primary" to="/whatsappers">Become a WhatsApper</Link>
+            <Link className="button outline" to="/shoutouts">Start advertising</Link>
             <Link className="button outline" to="/chat">Join chat rooms</Link>
           </div>
         </div>
         <div className="heroart">
           <img src="/hero.webp" alt="Entrepreneur connecting with customers on her smartphone" width={1300} height={867} fetchPriority="high" />
-          <div className="heroinsight">
-            <div className="up"><TrendingUp size={28} /></div>
-            <div><strong>From visibility to opportunity.</strong><p>Content + distribution + audience growth</p></div>
-          </div>
+          {round ? (
+            <Link to="/whatsappers" className="heropot">
+              <span className="meta">Pot still to be won · {round.name}</span>
+              <div className="potvalue">{money(round.left)}</div>
+              <PotMeter round={round} />
+              {round.endsAt && <Countdown to={round.endsAt} />}
+              {board.leaders.length > 0 && <div className="herotop">{board.leaders.slice(0, 3).map((l, i) => <span key={l.id}><strong>{i + 1}</strong> {l.nick} · {money(l.earned)}</span>)}</div>}
+            </Link>
+          ) : (
+            <div className="heroinsight">
+              <div className="up"><Trophy size={28} /></div>
+              <div><strong>The next pot is coming.</strong><p>Get your link now and be first on the board.</p></div>
+            </div>
+          )}
         </div>
       </div>
+      {board.recent.length > 0 && <div className="cashouts gap" aria-label="Latest cash-outs">{board.recent.map((x) => <span className="chip" key={x.id}>{x.nick} cashed out {money(x.amount)}</span>)}</div>}
 
       <SectionHead title="Choose your growth strategy" sub="One marketplace for your next campaign. Pick what your business needs." />
       <div className="grid four">

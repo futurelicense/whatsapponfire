@@ -50,7 +50,9 @@ export function Composer({ room, canTag, onSend, onTagBlocked }: { room: string;
   async function send(e: FormEvent) {
     e.preventDefault();
     setPicking(false);
-    if (await onSend(text)) setText("");
+    // Cleared at once, so the next message can be typed while this one is on its way. It comes back if it didn't send.
+    setText("");
+    if (!(await onSend(text))) setText((next) => next || text);
   }
   return (
     <div className="composerwrap" onKeyDown={keys}>

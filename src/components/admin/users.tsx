@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { DataTable, Modal, Row, StatusChip } from "@/components/ui";
+import { Avatar, DataTable, Modal, Row, StatusChip } from "@/components/ui";
 import { useUi } from "@/components/ui-provider";
 import { admin } from "@/lib/api";
 import { STATES } from "@/lib/catalog";
 import { normalizePhone } from "@/lib/domain";
+import { removePhoto } from "@/lib/images";
 import { useStore } from "@/lib/store";
 import { Field, Panel, values } from "./shared";
 
@@ -32,7 +33,8 @@ export function Users() {
       }))} />
       {open && (
         <Modal label="Manage user" onClose={() => setOpenId(null)}>
-          <h2>{open.name}</h2>
+          <div className="profilehead"><Avatar id={open.id} name={open.name} photo={open.photo} /><h2>{open.name}</h2></div>
+          {open.photo && <button className="button outline small" disabled={busy} onClick={() => { const old = open.photo!; void run(async () => { await admin.removeUserPhoto(open.id); await removePhoto(old); }, "Picture removed"); }}>Remove profile picture</button>}
           <Row label="Email">{open.email}</Row>
           <form className="fields gap" onSubmit={save}>
             <Field label="Name" name="name" required maxLength={80} defaultValue={open.name} />

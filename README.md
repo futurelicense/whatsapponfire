@@ -63,6 +63,13 @@ Admins create a package (location, interest, prices, smallest order) and load it
 numbers, and each one is sold once per package. Unpaid orders hold theirs for an hour. A buyer can copy a paid list once;
 another copy needs an admin's approval. Only load numbers of people who agreed to be contacted.
 
+## WhatsAppers
+
+Members join at `/whatsappers` and share `/w/<code>`. Admins open a round with a pot and a fixed reward. A referral counts on the
+person's first paid order (at or above the round's minimum) or first approved repost. Its reward is set aside from the pot and paid
+into the WhatsApper's wallet once an admin approves it. A refund undoes it. The wallet is separate from partner earnings and has
+its own smallest withdrawal (Prices & settings). One level only: nobody earns from their referrals' referrals.
+
 ## Chat
 
 Guests can post with a name they choose, but can't tag people or share links. Admins can block a guest or turn guest chat off in Settings.

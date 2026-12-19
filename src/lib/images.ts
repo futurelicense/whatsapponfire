@@ -24,6 +24,7 @@ async function upload(bucket: "avatars" | "proofs", folder: string, picture: Blo
 }
 
 export const photoUrl = (path: string) => supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+/** The folder is a partner's ID, or a member's own. */
 export const uploadPhoto = async (partnerId: string, file: File) => upload("avatars", partnerId, await shrink(file, 640, true));
 export const removePhoto = (path: string) => supabase.storage.from("avatars").remove([path]);
 

@@ -6,3 +6,18 @@ export const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).joi
 /** Read a search param only if it is one of the allowed values, otherwise drop it. */
 export const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | undefined =>
   allowed.find((a) => a === String(value));
+
+/**
+ * Finds phone numbers in pasted text or a CSV. A line of nothing but numbers gives all of them; a line with other columns
+ * (names, dates) gives its first number. Lines with digits but no number are kept, so they get counted as invalid.
+ */
+export function findNumbers(text: string): string[] {
+  const phone = (x: string) => /^[+\d\s().-]+$/.test(x) && x.replace(/\D/g, "").length >= 10;
+  // "0803 123 4567" is one number; "08031234567 08031234568" is two.
+  const split = (x: string) => (x.replace(/\D/g, "").length <= 15 ? [x] : x.split(/\s+/).filter(Boolean));
+  return text.split(/\r?\n/).filter((line) => /\d/.test(line)).flatMap((line) => {
+    const cells = line.split(/[,;\t|"]/).map((x) => x.trim()).filter(Boolean);
+    if (cells.every(phone)) return cells.flatMap(split);
+    return [cells.find(phone) ?? line.slice(0, 60)];
+  });
+}

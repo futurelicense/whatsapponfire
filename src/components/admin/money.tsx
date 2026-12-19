@@ -64,9 +64,9 @@ export function Payouts() {
   }
   return (
     <Panel title="Payout review" sub="Approve a request, send the money from your bank, then record the transfer.">
-      <DataTable head={["Reference", "Partner", "Amount", "Pay to", "Status", "Action"]} empty="No payout requests yet." rows={payouts.map((w) => ({
+      <DataTable head={["Reference", "Person", "For", "Amount", "Pay to", "Status", "Action"]} empty="No payout requests yet." rows={payouts.map((w) => ({
         key: w.id,
-        cells: [w.id, accounts.find((a) => a.id === w.userId)?.name ?? "Deleted user", money(w.amount), `${w.accountName}, ${w.bankName} ${w.accountNumber}`,
+        cells: [w.id, accounts.find((a) => a.id === w.userId)?.name ?? "Deleted user", w.source === "whatsappers" ? "WhatsAppers" : "Partner work", money(w.amount), `${w.accountName}, ${w.bankName} ${w.accountNumber}`,
           <StatusSelect label={`Status of payout ${w.id}`} options={next(w.status)} value={w.status} onChange={(v) => void run(() => admin.setPayoutStatus(w.id, v), "Payout status updated")} />,
           w.status === "Approved" ? <button className="button primary" aria-label={`Record payment for ${w.id}`} onClick={() => setPaying(w)}>Record payment</button> : w.transferReference ?? "–"],
       }))} />

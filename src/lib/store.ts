@@ -43,14 +43,17 @@ const loaders = {
   settings: async () => {
     const { data: r, error } = await supabase.from("settings").select("*").single();
     if (error) throw error;
-    return { settings: { support: r.support, influencerCommission: r.influencer_commission, ugcCommission: r.ugc_commission, photoExtra: r.photo_extra, videoExtra: r.video_extra, leadFileRate: r.lead_file_rate, leadLinkRate: r.lead_link_rate, repostCommission: r.repost_commission, repostMinFee: r.repost_min_fee, repostMinBonus: r.repost_min_bonus, guestChat: r.guest_chat, rules: r.rules, mutedRooms: r.muted_rooms } };
+    return { settings: { support: r.support, influencerCommission: r.influencer_commission, ugcCommission: r.ugc_commission, photoExtra: r.photo_extra, videoExtra: r.video_extra, leadFileRate: r.lead_file_rate, leadLinkRate: r.lead_link_rate, repostCommission: r.repost_commission, repostMinFee: r.repost_min_fee, repostMinBonus: r.repost_min_bonus, affiliateMinWithdrawal: r.affiliate_min_withdrawal, guestChat: r.guest_chat, rules: r.rules, mutedRooms: r.muted_rooms } };
   },
   messages: async () => {
     const { data, error } = await supabase.from("messages").select("*").order("created_at", { ascending: false }).limit(300);
     if (error) throw error;
-    return { messages: data.reverse().map((m) => ({ id: m.id, room: m.room, userId: m.user_id, nick: m.nick, text: m.body, system: m.system, guest: m.guest, hidden: m.hidden, at: ms(m.created_at) })) };
+    const people = [...new Set(data.map((m) => m.user_id).filter(Boolean))];
+    // Pictures are a nicety: chat still loads without them.
+    const photos = new Map(people.length ? ((await supabase.rpc("member_photos", { p_ids: people })).data as { id: string; photo: string }[] | null ?? []).map((p) => [p.id, p.photo]) : []);
+    return { messages: data.reverse().map((m) => ({ id: m.id, room: m.room, userId: m.user_id, nick: m.nick, text: m.body, system: m.system, guest: m.guest, hidden: m.hidden, photo: photos.get(m.user_id) ?? null, at: ms(m.created_at) })) };
   },
-  profiles: async () => ({ accounts: await all("profiles", "id, name, email, mobile, state, nick, role, suspended", ["created_at", "id"]) }),
+  profiles: async () => ({ accounts: await all("profiles", "id, name, email, mobile, state, nick, photo, role, suspended", ["created_at", "id"]) }),
   cart_lines: async () => ({ cart: await all("cart_lines", "id, selection, brief", ["created_at", "id"]) }),
   orders: async () => ({ orders: (await all("orders", "id, user_id, business, email, paid_at, created_at", ["-created_at", "id"])).map((o) => ({ id: o.id, userId: o.user_id, business: o.business, email: o.email, paidAt: o.paid_at ? ms(o.paid_at) : null, createdAt: ms(o.created_at) })) }),
   order_items: async () => ({
@@ -59,7 +62,7 @@ const loaders = {
       commission: i.commission, fee: i.fee, brief: i.brief, status: i.status, proofUrl: i.proof_url, proofNote: i.proof_note, contactPackage: i.contact_package, quantity: i.quantity, createdAt: ms(i.created_at),
     })),
   }),
-  payouts: async () => ({ payouts: (await all("payouts", "*", ["-created_at", "id"])).map((w) => ({ id: w.id, userId: w.user_id, amount: w.amount, status: w.status, bankName: w.bank_name, accountNumber: w.account_number, accountName: w.account_name, transferReference: w.transfer_reference, createdAt: ms(w.created_at) })) }),
+  payouts: async () => ({ payouts: (await all("payouts", "*", ["-created_at", "id"])).map((w) => ({ id: w.id, userId: w.user_id, amount: w.amount, source: w.source, status: w.status, bankName: w.bank_name, accountNumber: w.account_number, accountName: w.account_name, transferReference: w.transfer_reference, createdAt: ms(w.created_at) })) }),
   payments: async () => ({ payments: (await all("payments", "*", ["-created_at", "reference"])).map((p) => ({ reference: p.reference, orderId: p.order_id, userId: p.user_id, amount: p.amount, received: p.received, status: p.status, channel: p.channel, mode: p.mode, createdAt: ms(p.created_at) })) }),
   refunds: async () => ({ refunds: (await all("refunds", "*", ["-created_at", "id"])).map((r) => ({ id: r.id, payment: r.payment_reference, itemId: r.item_id, userId: r.user_id, amount: r.amount, status: r.status, note: r.note, createdAt: ms(r.created_at) })) }),
   bank_accounts: async () => ({ banks: (await all("bank_accounts", "*", ["user_id"])).map((b) => ({ userId: b.user_id, bankCode: b.bank_code, bankName: b.bank_name, accountNumber: b.account_number, accountName: b.account_name })) }),
@@ -100,6 +103,15 @@ const loaders = {
     if (error) throw error;
     return { contacts: data.map((c) => ({ prospectId: c.prospect_id, name: c.name, phone: c.phone, email: c.email, flag: c.flag })) };
   },
+  whatsapper_board: async () => {
+    const { data: b, error } = await supabase.rpc("whatsapper_board");
+    if (error) throw error;
+    return { board: { ...b, round: b.round && { ...b.round, endsAt: b.round.endsAt ? ms(b.round.endsAt) : null } } as AppState["board"] };
+  },
+  affiliate_rounds: async () => ({ rounds: (await all("affiliate_rounds", "*", ["-created_at", "id"])).map((r) => ({ id: r.id, name: r.name, pot: r.pot, reward: r.reward, minOrder: r.min_order, endsAt: r.ends_at ? ms(r.ends_at) : null, closedAt: r.closed_at ? ms(r.closed_at) : null, createdAt: ms(r.created_at) })) }),
+  whatsappers: async () => ({ whatsappers: (await all("whatsappers", "*", ["joined_at", "user_id"])).map((w) => ({ userId: w.user_id, code: w.code, clicks: w.clicks, joinedAt: ms(w.joined_at) })) }),
+  referrals: async () => ({ referrals: (await all("referrals", "*", ["-joined_at", "id"])).map((r) => ({ id: r.id, referrerId: r.referrer_id, roundId: r.round_id, status: r.status, reward: r.reward, via: r.via, note: r.note, joinedAt: ms(r.joined_at), qualifiedAt: r.qualified_at ? ms(r.qualified_at) : null })) }),
+  referral_details: async () => ({ referralDetails: (await all("referral_details", "*", ["referral_id"])).map((d) => ({ referralId: d.referral_id, userId: d.user_id, orderId: d.order_id, flag: d.flag })) }),
   admin_log: async () => {
     const { data, error } = await supabase.from("admin_log").select("*").order("id", { ascending: false }).limit(300);
     if (error) throw error;
@@ -109,8 +121,8 @@ const loaders = {
   reports: async () => ({ reports: (await all("reports", "*", ["message_id", "user_id"])).map((r) => ({ messageId: r.message_id, userId: r.user_id })) }),
 } satisfies Record<string, () => Promise<Partial<AppState>>>;
 export type Table = keyof typeof loaders;
-const PUBLIC: Table[] = ["partners", "settings", "messages", "packages", "contact_packages"];
-const PRIVATE: Table[] = ["profiles", "cart_lines", "orders", "order_items", "payouts", "payments", "refunds", "bank_accounts", "reports", "admin_log", "reposters", "repost_campaigns", "reposts", "prospects", "prospect_contacts", "contact_access", "mentions"];
+const PUBLIC: Table[] = ["partners", "settings", "messages", "packages", "contact_packages", "whatsapper_board"];
+const PRIVATE: Table[] = ["profiles", "cart_lines", "orders", "order_items", "payouts", "payments", "refunds", "bank_accounts", "reports", "admin_log", "reposters", "repost_campaigns", "reposts", "prospects", "prospect_contacts", "contact_access", "mentions", "affiliate_rounds", "whatsappers", "referrals", "referral_details"];
 
 /** Bumped when the user changes, so answers meant for the previous user are dropped. */
 let epoch = 0;
@@ -156,7 +168,7 @@ let sessionWork: Promise<void> | null = null;
 export function openSession(userId: string | null): Promise<void> {
   if (sessionWork && state.userId === userId && state.status !== "error") return sessionWork;
   epoch += 1;
-  set({ ...emptyState, partners: state.partners, settings: state.settings, messages: state.messages, packages: state.packages, contactPackages: state.contactPackages, userId });
+  set({ ...emptyState, partners: state.partners, settings: state.settings, messages: state.messages, packages: state.packages, contactPackages: state.contactPackages, board: state.board, userId });
   return (sessionWork = (async () => {
     const mine = epoch;
     privateChannels.forEach((c) => void supabase.removeChannel(c));

@@ -1,6 +1,6 @@
 import { Link, useLoaderData, useLocation, useNavigate } from "@tanstack/react-router";
 import {
-  ChartColumn, Clapperboard, Flame, Handshake, House, Megaphone, Menu, Repeat2, Share2, MessagesSquare, Settings, ShieldCheck, ShoppingCart, Users, Wallet, X,
+  ChartColumn, Clapperboard, Flame, Handshake, House, Megaphone, Menu, Repeat2, Share2, MessagesSquare, Settings, Trophy, ShieldCheck, ShoppingCart, Users, Wallet, X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BRAND } from "@/lib/catalog";
@@ -9,6 +9,7 @@ import { currentAccount, isAdmin, myCart, unseenMentions } from "@/lib/domain";
 import { isRecovering, useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 import { Modal, Row } from "./ui";
+import { PhotoPicker } from "./whatsappers";
 import { useUi } from "./ui-provider";
 
 const MARKET = [
@@ -18,6 +19,7 @@ const MARKET = [
   { to: "/audience", label: "Fresh WhatsApp Contacts", icon: Users },
   { to: "/fire", label: "Fire Campaigns", icon: Flame },
   { to: "/repost", label: "Repost Campaigns", icon: Repeat2 },
+  { to: "/whatsappers", label: "WhatsAppers", icon: Trophy },
   { to: "/chat", label: "Public Chat Rooms", icon: MessagesSquare },
 ] as const;
 const WORKSPACE = [
@@ -87,7 +89,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="navwrap">
             <Brand tagline />
             <nav aria-label="Main navigation">
-              {MARKET.slice(1).filter((l) => l.to !== "/repost").map((l) => <Link key={l.to} to={l.to} activeProps={{ className: "active" }}>{l.to === "/audience" ? "Audience" : l.to === "/chat" ? `Live Chat${tags ? ` (${tags})` : ""}` : l.label}</Link>)}
+              {MARKET.slice(1).filter((l) => l.to !== "/repost" && l.to !== "/fire").map((l) => <Link key={l.to} to={l.to} activeProps={{ className: "active" }}>{l.to === "/audience" ? "Audience" : l.to === "/chat" ? `Live Chat${tags ? ` (${tags})` : ""}` : l.label}</Link>)}
             </nav>
             <div className="navright">
               <Link to="/earn" className="earnlink">Earn with us</Link>
@@ -123,7 +125,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <footer>
           <div><Brand /><p>Independent marketplace concept. Not affiliated with or endorsed by WhatsApp or Meta.</p></div>
           <div className="footerlinks">
-            <Link to="/shoutouts">Advertise</Link><Link to="/earn">Become a partner</Link><Link to="/chat">Public chat</Link><Link to="/privacy">Privacy &amp; consent</Link>
+            <Link to="/shoutouts">Advertise</Link><Link to="/earn">Become a partner</Link><Link to="/whatsappers">WhatsAppers</Link><Link to="/chat">Public chat</Link><Link to="/privacy">Privacy &amp; consent</Link>
             <button className="textbtn" onClick={() => setAgeConfirmed(false)}>Reset age confirmation</button>
           </div>
           <small>© 2026 {BRAND.full}{support && ` · Support: ${support}`}</small>
@@ -132,6 +134,7 @@ export function Shell({ children }: { children: ReactNode }) {
         {profile && account && (
           <Modal label="My account" onClose={() => setProfile(false)}>
             <h2>My account</h2>
+            <PhotoPicker account={account} />
             <Row label="Name">{account.name}</Row>
             <Row label="Chat nickname">{account.nick}</Row>
             <Row label="Email">{account.email}</Row>
@@ -140,6 +143,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <div className="divider" />
             <button className="button primary wide" onClick={() => { setProfile(false); void navigate({ to: "/dashboard" }); }}>Advertiser dashboard</button>
             <button className="button outline wide" onClick={() => { setProfile(false); void navigate({ to: "/earnings" }); }}>Jobs &amp; earnings</button>
+            <button className="button outline wide" onClick={() => { setProfile(false); void navigate({ to: "/whatsappers" }); }}>WhatsAppers</button>
             <button className="button outline wide" onClick={signOut}>Sign out</button>
           </Modal>
         )}

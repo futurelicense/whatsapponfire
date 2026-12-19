@@ -1,6 +1,6 @@
 /** Every change the app can make. Each one is a database function that checks the rules itself. */
 import type { RoomId } from "./catalog";
-import type { ApplicationStatus, Brief, Campaign, ContactPackage, ItemStatus, Package, PayoutStatus, Repost, Role, Selection, Settings } from "./domain";
+import type { ApplicationStatus, Brief, Campaign, ContactPackage, ItemStatus, Package, PayoutStatus, Repost, Role, Round, Selection, Settings } from "./domain";
 import { reload, type Table } from "./store";
 import { supabase } from "./supabase";
 
@@ -52,7 +52,13 @@ export interface ApplicationInput {
 export const applyAsPartner = (input: ApplicationInput) => call("apply_as_partner", { p: input }, ["partners"]);
 export const startJob = (item: string) => call("start_job", { p_item: item }, ["order_items"]);
 export const submitProof = (item: string, url: string, note: string) => call("submit_proof", { p_item: item, p_url: url, p_note: note }, ["order_items"]);
-export const requestPayout = (amount: number) => call("request_payout", { p_amount: amount }, ["payouts"]);
+export const requestPayout = (amount: number, source: "work" | "whatsappers" = "work") => call("request_payout", { p_amount: amount, p_source: source }, ["payouts"]);
+
+/* ---------- WhatsAppers ---------- */
+
+export const joinWhatsappers = () => call("join_whatsappers", {}, ["whatsappers"]);
+export const trackInvite = (code: string, visitor: string) => call<"closed" | "own" | "clicked">("track_invite", { p_code: code, p_visitor: visitor }, []);
+export const setMyPhoto = (path: string | null) => call("set_my_photo", { p_path: path }, ["profiles", "whatsapper_board", "messages"]);
 
 export const setNick = (nick: string) => call("set_nick", { p_nick: nick }, ["profiles"]);
 export const postMessage = (room: RoomId, text: string) => call("post_message", { p_room: room, p_body: text }, ["messages"]);
@@ -79,6 +85,12 @@ export const admin = {
   setSuspended: (user: string, suspended: boolean) => adminCall("admin_set_suspended", { p_user: user, p_suspended: suspended }, ["profiles", "partners"]),
   deleteUser: (user: string) => adminCall("admin_delete_user", { p_user: user }, ["profiles", "partners", "orders", "messages"]),
 
+  saveRound: (id: string | null, r: Pick<Round, "name" | "pot" | "reward" | "minOrder"> & { endsAt: string }) => adminCall("admin_save_round", { p_id: id, p: r }, ["affiliate_rounds", "whatsapper_board"]),
+  closeRound: (id: string) => adminCall("admin_close_round", { p_id: id }, ["affiliate_rounds", "whatsapper_board"]),
+  decideReferrals: (ids: string[], approve: boolean, note = "") => adminCall("admin_decide_referrals", { p_ids: ids, p_approve: approve, p_note: note }, ["referrals", "whatsapper_board"]),
+  reverseReferral: (id: string, note: string) => adminCall("admin_reverse_referral", { p_id: id, p_note: note }, ["referrals", "whatsapper_board"]),
+  removeUserPhoto: (user: string) => adminCall("admin_remove_user_photo", { p_user: user }, ["profiles", "whatsapper_board", "messages"]),
+
   setReposterStatus: (user: string, status: ApplicationStatus) => adminCall("admin_set_reposter_status", { p_user: user, p_status: status }, ["reposters"]),
   updateCampaign: (id: string, c: CampaignInput) => adminCall("admin_update_campaign", { p_campaign: id, p: c }, ["repost_campaigns"]),
   launchCampaign: (id: string) => adminCall("admin_launch_campaign", { p_campaign: id }, ["repost_campaigns", "order_items"]),
@@ -97,7 +109,7 @@ export const admin = {
   saveSettings: (s: Omit<Settings, "mutedRooms">) => adminCall("admin_save_settings", { p: s }, ["settings"]),
 
   setPayoutStatus: (payout: string, status: PayoutStatus, transferReference?: string) =>
-    adminCall("admin_set_payout_status", { p_payout: payout, p_status: status, p_transfer_reference: transferReference ?? null }, ["payouts"]),
+    adminCall("admin_set_payout_status", { p_payout: payout, p_status: status, p_transfer_reference: transferReference ?? null }, ["payouts", "whatsapper_board"]),
   markRefunded: (refund: string, note: string) => adminCall("admin_mark_refunded", { p_refund: refund, p_note: note }, ["refunds"]),
 
   announce: (room: RoomId, text: string) => adminCall("admin_announce", { p_room: room, p_body: text }, ["messages"]),
