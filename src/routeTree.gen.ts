@@ -22,8 +22,12 @@ import { Route as EarningsRouteImport } from './routes/earnings'
 import { Route as FireRouteImport } from './routes/fire'
 import { Route as PaymentRouteImport } from './routes/payment'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as RepostRouteImport } from './routes/repost'
+import { Route as ReposterRouteImport } from './routes/reposter'
 import { Route as ResetRouteImport } from './routes/reset'
 import { Route as ShoutoutsRouteImport } from './routes/shoutouts'
+import { Route as CampaignIdRouteImport } from './routes/campaign.$id'
+import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as ApiPaystackWebhookRouteImport } from './routes/api/paystack/webhook'
 
 const IndexRoute = IndexRouteImport.update({
@@ -91,6 +95,16 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RepostRoute = RepostRouteImport.update({
+  id: '/repost',
+  path: '/repost',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReposterRoute = ReposterRouteImport.update({
+  id: '/reposter',
+  path: '/reposter',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetRoute = ResetRouteImport.update({
   id: '/reset',
   path: '/reset',
@@ -99,6 +113,16 @@ const ResetRoute = ResetRouteImport.update({
 const ShoutoutsRoute = ShoutoutsRouteImport.update({
   id: '/shoutouts',
   path: '/shoutouts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CampaignIdRoute = CampaignIdRouteImport.update({
+  id: '/campaign/$id',
+  path: '/campaign/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RCodeRoute = RCodeRouteImport.update({
+  id: '/r/$code',
+  path: '/r/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPaystackWebhookRoute = ApiPaystackWebhookRouteImport.update({
@@ -121,8 +145,12 @@ export interface FileRoutesByFullPath {
   '/fire': typeof FireRoute
   '/payment': typeof PaymentRoute
   '/privacy': typeof PrivacyRoute
+  '/repost': typeof RepostRoute
+  '/reposter': typeof ReposterRoute
   '/reset': typeof ResetRoute
   '/shoutouts': typeof ShoutoutsRoute
+  '/campaign/$id': typeof CampaignIdRoute
+  '/r/$code': typeof RCodeRoute
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
 }
 export interface FileRoutesByTo {
@@ -139,8 +167,12 @@ export interface FileRoutesByTo {
   '/fire': typeof FireRoute
   '/payment': typeof PaymentRoute
   '/privacy': typeof PrivacyRoute
+  '/repost': typeof RepostRoute
+  '/reposter': typeof ReposterRoute
   '/reset': typeof ResetRoute
   '/shoutouts': typeof ShoutoutsRoute
+  '/campaign/$id': typeof CampaignIdRoute
+  '/r/$code': typeof RCodeRoute
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
 }
 export interface FileRoutesById {
@@ -158,8 +190,12 @@ export interface FileRoutesById {
   '/fire': typeof FireRoute
   '/payment': typeof PaymentRoute
   '/privacy': typeof PrivacyRoute
+  '/repost': typeof RepostRoute
+  '/reposter': typeof ReposterRoute
   '/reset': typeof ResetRoute
   '/shoutouts': typeof ShoutoutsRoute
+  '/campaign/$id': typeof CampaignIdRoute
+  '/r/$code': typeof RCodeRoute
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
 }
 export interface FileRouteTypes {
@@ -178,8 +214,12 @@ export interface FileRouteTypes {
     | '/fire'
     | '/payment'
     | '/privacy'
+    | '/repost'
+    | '/reposter'
     | '/reset'
     | '/shoutouts'
+    | '/campaign/$id'
+    | '/r/$code'
     | '/api/paystack/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -196,8 +236,12 @@ export interface FileRouteTypes {
     | '/fire'
     | '/payment'
     | '/privacy'
+    | '/repost'
+    | '/reposter'
     | '/reset'
     | '/shoutouts'
+    | '/campaign/$id'
+    | '/r/$code'
     | '/api/paystack/webhook'
   id:
     | '__root__'
@@ -214,8 +258,12 @@ export interface FileRouteTypes {
     | '/fire'
     | '/payment'
     | '/privacy'
+    | '/repost'
+    | '/reposter'
     | '/reset'
     | '/shoutouts'
+    | '/campaign/$id'
+    | '/r/$code'
     | '/api/paystack/webhook'
   fileRoutesById: FileRoutesById
 }
@@ -233,8 +281,12 @@ export interface RootRouteChildren {
   FireRoute: typeof FireRoute
   PaymentRoute: typeof PaymentRoute
   PrivacyRoute: typeof PrivacyRoute
+  RepostRoute: typeof RepostRoute
+  ReposterRoute: typeof ReposterRoute
   ResetRoute: typeof ResetRoute
   ShoutoutsRoute: typeof ShoutoutsRoute
+  CampaignIdRoute: typeof CampaignIdRoute
+  RCodeRoute: typeof RCodeRoute
   ApiPaystackWebhookRoute: typeof ApiPaystackWebhookRoute
 }
 
@@ -331,6 +383,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/repost': {
+      id: '/repost'
+      path: '/repost'
+      fullPath: '/repost'
+      preLoaderRoute: typeof RepostRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reposter': {
+      id: '/reposter'
+      path: '/reposter'
+      fullPath: '/reposter'
+      preLoaderRoute: typeof ReposterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset': {
       id: '/reset'
       path: '/reset'
@@ -343,6 +409,20 @@ declare module '@tanstack/react-router' {
       path: '/shoutouts'
       fullPath: '/shoutouts'
       preLoaderRoute: typeof ShoutoutsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/campaign/$id': {
+      id: '/campaign/$id'
+      path: '/campaign/$id'
+      fullPath: '/campaign/$id'
+      preLoaderRoute: typeof CampaignIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/r/$code': {
+      id: '/r/$code'
+      path: '/r/$code'
+      fullPath: '/r/$code'
+      preLoaderRoute: typeof RCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/paystack/webhook': {
@@ -369,8 +449,12 @@ const rootRouteChildren: RootRouteChildren = {
   FireRoute: FireRoute,
   PaymentRoute: PaymentRoute,
   PrivacyRoute: PrivacyRoute,
+  RepostRoute: RepostRoute,
+  ReposterRoute: ReposterRoute,
   ResetRoute: ResetRoute,
   ShoutoutsRoute: ShoutoutsRoute,
+  CampaignIdRoute: CampaignIdRoute,
+  RCodeRoute: RCodeRoute,
   ApiPaystackWebhookRoute: ApiPaystackWebhookRoute,
 }
 export const routeTree = rootRouteImport

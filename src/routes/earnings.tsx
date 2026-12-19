@@ -76,6 +76,7 @@ function Workspace() {
           cells: [item.title, item.business, money(net(item)), <StatusChip status={item.status} />, <button className="button outline small" onClick={() => setOpenId(item.id)} aria-label={`Open job ${item.title} for ${item.business}`}>Open job</button>],
         }))}
       />
+      <p className="meta gap">Repost fees and bonuses are included in your balance. <Link className="green" to="/reposter">Open reposter hub</Link></p>
       <SectionHead title="Payouts" sub="Our team reviews each request." />
       <DataTable head={["Reference", "Requested", "Amount", "Account", "Status"]} empty="No payouts requested yet." rows={payouts.map((w) => ({ key: w.id, cells: [w.id, date(w.createdAt), money(w.amount), `${w.bankName} ••••${w.accountNumber.slice(-4)}`, <StatusChip status={w.status} />] }))} />
 

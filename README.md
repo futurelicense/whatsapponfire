@@ -51,6 +51,22 @@ payments when a buyer closes the tab early. Paystack can't reach localhost, wher
 
 `PAYSTACK_BASE_URL` points the server at a stand-in for testing.
 
+## Reposts
+
+A brand pays for a number of reposts plus a bonus for each sign-up. Approved partners join, share their own `/r/<code>` link
+and upload proof. Admins set the minimums and commission, launch campaigns, and approve proofs and bonuses before anyone is paid.
+Ending a campaign refunds what wasn't spent. Reposters never see a prospect's name or number.
+
+## Contact packages
+
+Admins create a package (location, interest, prices, smallest order) and load its numbers. "Available" is the count of unsold
+numbers, and each one is sold once per package. Unpaid orders hold theirs for an hour. A buyer can copy a paid list once;
+another copy needs an admin's approval. Only load numbers of people who agreed to be contacted.
+
+## Chat
+
+Guests can post with a name they choose, but can't tag people or share links. Admins can block a guest or turn guest chat off in Settings.
+
 ## How it fits together
 
 - `supabase/migrations/`: tables, row level security, and one function per action. The database decides prices, balances and permissions; browsers can't write to tables.

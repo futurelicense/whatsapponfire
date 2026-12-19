@@ -12,10 +12,10 @@ const A = "00000000-0000-4000-8000-00000000000a", P = "00000000-0000-4000-8000-0
 const rows = async (sql: string, args: unknown[] = []) => (await db.query(sql, args)).rows;
 const value = async (sql: string, args: unknown[] = []) => Object.values((await rows(sql, args))[0] ?? {})[0];
 const system = () => db.query("reset role");
+/** Act as this user (null: a visitor). One round trip, as the database is far away. */
 async function as(user: string | null) {
-  await system();
-  await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(user ? { sub: user, role: "authenticated" } : { role: "anon" })]);
-  await db.query(`set local role ${user ? "authenticated" : "anon"}`);
+  const claims = JSON.stringify(user ? { sub: user, role: "authenticated" } : { role: "anon" });
+  await db.query(`reset role; select set_config('request.jwt.claims', '${claims}', true); set local role ${user ? "authenticated" : "anon"}`);
 }
 /** Expect a failure without aborting the surrounding transaction. */
 async function refused(sql: string, args: unknown[], message: RegExp) {
@@ -47,6 +47,15 @@ describe.skipIf(!on)("database", () => {
   const start = async (order: unknown) => { await as(A); return (await value("select public.start_payment($1, 'test')", [order]) as { reference: string }).reference; };
   const report = async (reference: string, status: string, kobo: number) => { await as(null); return value(settle, [TOKEN, reference, status, kobo]); };
   const statuses = async () => { await system(); return (await rows("select i.status from public.order_items i join public.orders o on o.id = i.order_id where o.user_id = $1 order by i.position", [A])).map((x) => x.status); };
+
+  /** A contact package holding this many unsold numbers, at ₦50 (₦80 with links), smallest order 50. */
+  async function stock(n: number) {
+    await as(ADMIN);
+    const id = await value("select public.admin_save_contact_package(null, $1)", [{ city: "Jos", interest: "Test stock", rateFile: 50, rateLink: 80, minOrder: 50, active: true }]);
+    await db.query("select public.admin_add_contacts($1, $2)", [id, Array.from({ length: n }, (_, i) => `0803${String(i).padStart(7, "0")}`)]);
+    return id;
+  }
+  const contacts = (packageId: unknown, count: number, leadType = "file") => ({ kind: "leads", leadType, packageId, count });
 
   /** A books P's approved listing for ₦1,000 and pays. Returns the order item. */
   async function booking(paid = true) {
@@ -85,7 +94,7 @@ describe.skipIf(!on)("database", () => {
 
   it("every admin function checks for admin", async () => {
     const fns = await rows("select prosrc from pg_proc where pronamespace = 'public'::regnamespace and proname like 'admin_%'");
-    expect(fns).toHaveLength(21);
+    expect(fns).toHaveLength(34);
     fns.forEach((f) => expect(f.prosrc).toContain("private.require_admin()"));
   });
 
@@ -161,9 +170,10 @@ describe.skipIf(!on)("database", () => {
   });
 
   it("honours a payment that lands after the buyer cancelled, but only for what it covered", async () => {
+    const pool = await stock(60);
     await as(A);
     await db.query(add, [{ kind: "fire", packageId: "spark" }, brief]);
-    await db.query(add, [{ kind: "leads", leadType: "file", city: "Kano", interest: "Retail", count: 50 }, brief]);
+    await db.query(add, [contacts(pool, 50), brief]);
     const order = await value(pay, [20500]);
     await as(ADMIN); await db.query("select public.admin_set_item_status((select id from public.order_items where order_id = $1 and kind = 'fire'), 'Cancelled')", [order]);
     const reference = await start(order);
@@ -225,8 +235,7 @@ describe.skipIf(!on)("database", () => {
     await as(A);
     await db.query(add, [{ kind: "shoutout", partnerId: house, format: "photo" }, brief]);
     await db.query(add, [{ kind: "fire", packageId: "mega-blast" }, brief]);
-    await db.query(add, [{ kind: "leads", leadType: "file", city: "Kano", interest: "Retail", count: 50 }, brief]);
-    await db.query(pay, [2700 + 5000 + 3000]);
+    await db.query(pay, [2700 + 5000]);
     await as(ADMIN);
     await refused("select public.admin_delete_partner($1)", [house], /bookings/);
     await db.query("select public.admin_delete_package('mega-blast')");
@@ -261,14 +270,164 @@ describe.skipIf(!on)("database", () => {
   });
 
   it("refuses checkout when the total differs from what the buyer saw", async () => {
+    const pool = await stock(120);
     await as(A);
-    await db.query(add, [{ kind: "leads", leadType: "link", city: "Kano", interest: "Retail", count: 100 }, brief]);
+    await db.query(add, [contacts(pool, 100, "link"), brief]);
     await db.query(add, [{ kind: "fire", packageId: "spark" }, brief]);
     await refused(pay, [1], /cart changed/);
     await db.query(pay, [26000]);
     await refused(pay, [0], /empty/);
-    await refused(add, [{ kind: "leads", leadType: "link", city: "Kano", interest: "Retail", count: -5 }, brief], /no longer available/);
+    await refused(add, [contacts(pool, -5), brief], /no longer available/);
     await refused(add, [{ kind: "fire", packageId: "spark" }, { ...brief, link: "javascript:1" }], /http/);
+  });
+
+  it("sells each contact once, and never more than there are", async () => {
+    const pool = await stock(100);
+    expect(await value("select public.admin_add_contacts($1, $2)", [pool, ["+234 803 000 0000", "8030000001", "12", "07011112222"]])).toEqual({ added: 1, repeated: 2, invalid: 1 });
+    const free = () => value("select available from public.contact_stock() where package_id = $1", [pool]);
+    await as(A); expect(await free()).toBe(101);
+    await refused(add, [contacts(pool, 49), brief], /no longer available/); await refused(add, [contacts(pool, 102), brief], /no longer available/);
+    for (const who of [A, ADMIN]) { await as(who); await refused("select * from public.package_contacts", [], /permission denied/); }
+    await as(P); await db.query(add, [contacts(pool, 60), brief]);
+    await as(A); await db.query(add, [contacts(pool, 60), brief]); const order = await value(pay, [3000]);
+    expect(await free()).toBe(41);
+    await as(P); await refused(pay, [3000], /unavailable/);
+    const late = await start(order);
+    // An unpaid hold lapses after an hour, and someone else buys them.
+    await system(); await db.query("update public.package_contacts set reserved_at = now() - interval '2 hours' where item_id is not null");
+    await as(P); expect(await free()).toBe(101); await db.query(pay, [3000]);
+    await as(A); await refused("select public.start_payment($1, 'test')", [order], /Only 41/);
+    // The first buyer's payment lands anyway: they get what's left, and the rest as soon as there is more.
+    expect(await report(late, "success", 300_000)).toBe("Paid");
+    const item = await (async () => { await system(); return value("select id from public.order_items where order_id = $1", [order]); })();
+    await as(A); expect(await value("select ready from public.contact_access")).toBe(41);
+    await refused("select public.copy_contacts($1)", [item], /still being completed/);
+    await as(ADMIN); await db.query("select public.admin_add_contacts($1, $2)", [pool, Array.from({ length: 30 }, (_, i) => `0805${String(i).padStart(7, "0")}`)]);
+    await as(A); expect(await value("select ready from public.contact_access")).toBe(60); expect(await free()).toBe(11);
+    await system(); expect(await value("select count(*)::int from (select phone from public.package_contacts where item_id is not null group by phone having count(*) > 1) x")).toBe(0);
+  });
+
+  it("lets a buyer copy paid contacts once, then only with permission", async () => {
+    const pool = await stock(50);
+    await as(A); await db.query(add, [contacts(pool, 50), brief]); const order = await value(pay, [2500]);
+    const item = await value("select id from public.order_items where order_id = $1", [order]), copy = "select public.copy_contacts($1)", ask = "select public.request_contacts_again($1, $2)";
+    await refused(copy, [item], /isn’t paid/);
+    expect(await report(await start(order), "success", 250_000)).toBe("Paid");
+    await as(P); await refused(copy, [item], /not found/); expect(await value("select count(*)::int from public.contact_access")).toBe(0);
+    await as(A); await refused(ask, [item, "x"], /can’t ask/);
+    expect(await value(copy, [item])).toHaveLength(50);
+    expect(await statuses()).toEqual(["Completed"]);
+    await as(A); await refused(copy, [item], /already copied/); await refused(ask, [item, " "], /why/);
+    await db.query(ask, [item, "Lost my phone"]); await refused(copy, [item], /already copied/);
+    await refused("select public.admin_decide_copy($1, true)", [item], /Only admins/);
+    await as(ADMIN); await db.query("select public.admin_decide_copy($1, true)", [item]); await refused("select public.admin_decide_copy($1, true)", [item], /no request/);
+    await as(A); expect(await value(copy, [item])).toHaveLength(50); await refused(copy, [item], /already copied/);
+    await as(ADMIN); await db.query("select public.admin_start_refund($1, null, '')", [item]);
+    await refused("select public.admin_delete_contact_package($1)", [pool], /has orders/);
+    await as(A); expect(await value("select available from public.contact_stock() where package_id = $1", [pool])).toBe(0); // seen, so not resold
+    await refused(copy, [item], /isn’t paid/);
+  });
+
+  /** A's paid, live repost campaign: ₦500 × 2 reposts + ₦100 × 2 sign-ups. P is an approved reposter who has joined. */
+  const campaign = { brand: "Acme", email: "a@b.co", title: "Shoe sale", caption: "Big shoe sale this week", asset: "", offer: "Sign up for 20% off shoes", nextUrl: "https://acme.test", fee: 500, slots: 2, bonus: 100, maxSignups: 2 };
+  const create = "select public.create_repost_campaign($1, $2)", click = "select public.track_click($1, $2)", join = "select public.join_repost($1)";
+  const sign = "select public.sign_up_prospect($1, $2, $3, $4, '', $5)";
+  const person = (n: number) => `00000000-0000-4000-9000-00000000000${n}`;
+  async function reposting() {
+    await as(P); await refused("select public.apply_as_reposter('Status', 100)", [], /approved creator/);
+    await db.query("select public.apply_as_partner($1)", [application]);
+    await as(ADMIN); await db.query("select public.admin_set_partner_status((select id from public.partners where owner_id = $1), 'Approved')", [P]);
+    await as(P); await db.query("select public.apply_as_reposter('WhatsApp Status', 400)");
+    await as(A); await refused(create, [{ ...campaign, fee: 10 }, 220], /at least ₦500/); await refused(create, [campaign, 1], /total changed/);
+    const order = await value(create, [campaign, 1200]), id = await value("select id from public.repost_campaigns");
+    await as(ADMIN); await refused("select public.admin_launch_campaign($1)", [id], /paid/);
+    expect(await report(await start(order), "success", 120_000)).toBe("Paid");
+    await as(P); await refused(join, [id], /Enroll/);
+    await as(ADMIN); await db.query("select public.admin_set_reposter_status($1, 'Approved')", [P]);
+    await as(P); expect(await value("select count(*)::int from public.repost_campaigns")).toBe(0); await refused(join, [id], /isn’t open/);
+    await as(ADMIN);
+    const edit = "select public.admin_update_campaign($1, $2)";
+    await refused(edit, [id, { ...campaign, fee: 600 }], /more than the ₦1200/); await db.query(edit, [id, { ...campaign, title: "Shoe sale!" }]);
+    await db.query("select public.admin_launch_campaign($1)", [id]);
+    await as(P); await db.query(join, [id]); await refused(join, [id], /already joined/);
+    const { code, id: repost } = (await rows("select id, code from public.reposts"))[0];
+    await system(); const item = await value("select item_id from public.repost_campaigns where id = $1", [id]);
+    return { id, order, item, code, repost };
+  }
+
+  it("follows prospects from click to sign-up to action, showing each side only its part", async () => {
+    const { code, repost } = await reposting();
+    await as(null);
+    expect(await value("select public.repost_offer($1)", [code])).toMatchObject({ brand: "Acme", title: "Shoe sale!" });
+    expect(await value("select public.repost_offer('nope')")).toBeNull();
+    expect([await value(click, [code, person(1)]), await value(click, [code, person(1)]), await value(click, [code, person(2)])]).toEqual(["clicked", "clicked", "clicked"]);
+    await as(P); expect(await value(click, [code, person(9)])).toBe("own"); await refused(sign, [code, person(9), "Me", "08099999999", true], /own campaign/);
+    await as(null);
+    await refused(sign, [code, person(1), "Zoe", "0803", true], /valid phone/); await refused(sign, [code, person(1), "Zoe", "08031112222", false], /agree/);
+    expect(await value(sign, [code, person(1), "Zoe", "08031112222", true])).toBe("https://acme.test");
+    await db.query(sign, [code, person(1), "Zoe", "08031112222", true]); // pressed twice
+    await db.query(sign, [code, person(3), "Zoe again", "+2348031112222", true]); // same number, another browser
+    await db.query(sign, [code, person(4), "Pat", "08012345678", true]); // the reposter's own number
+    for (const t of ["prospects", "prospect_contacts", "reposts"]) await refused(`select * from public.${t}`, [], /permission denied/);
+    await as(P);
+    expect((await rows("select clicks, signups, actions from public.reposts"))[0]).toEqual({ clicks: 4, signups: 1, actions: 0 });
+    expect(await value("select count(*)::int from public.prospect_contacts")).toBe(0);
+    await refused("select network from public.prospects", [], /permission denied/);
+    const zoe = await value("select id from public.prospects where bonus_status = 'Pending'");
+    await refused("select public.mark_action($1, true)", [zoe], /not found/);
+    await as(A);
+    expect((await rows("select phone, flag from public.prospect_contacts order by name")).map((x) => x.flag)).toEqual(["Reposter’s own number", expect.any(String), "Number already signed up"]);
+    await db.query("select public.mark_action($1, true)", [zoe]); await db.query("select public.mark_action($1, true)", [zoe]);
+    expect(await value("select actions from public.reposts where id = $1", [repost])).toBe(1);
+  });
+
+  it("pays reposters for approved work only, and returns the rest of the budget", async () => {
+    const { code, repost, id, item, order } = await reposting();
+    await as(null); for (const n of [1, 2, 3]) await db.query(sign, [code, person(n), `N${n}`, `0803111222${n}`, true]);
+    await as(P); expect((await rows("select bonus from public.prospects order by bonus desc")).map((x) => x.bonus)).toEqual([100, 100, 0]); // capped at what was paid for
+    const send = "select public.submit_repost_proof($1, $2, 300, '')", path = `${P}/shot.jpg`;
+    await refused(send, [repost, path], /Upload a screenshot/);
+    await system(); await db.query("insert into storage.objects (bucket_id, name) values ('proofs', $1)", [path]);
+    const proofs = () => value("select count(*)::int from storage.objects where bucket_id = 'proofs' and name = $1", [path]);
+    await as(A); expect(await proofs()).toBe(0);
+    await as(P); await db.query(send, [repost, path]); await refused("select public.request_payout(1)", [], /more than/);
+    await as(A); expect(await proofs()).toBe(1); // the brand can see it once it's sent
+    const decide = "select public.admin_decide_repost($1, $2, $3)", end = "select public.admin_start_refund($1, null, 'Done')";
+    await as(ADMIN);
+    await refused(end, [item], /Decide the waiting/); await refused(decide, [repost, "Rejected", ""], /reason/);
+    await db.query(decide, [repost, "Joined", "Blurry"]);
+    await as(P); await db.query(send, [repost, path]);
+    await as(ADMIN); await db.query(decide, [repost, "Approved", ""]); await refused(decide, [repost, "Rejected", "x"], /already been decided/);
+    await refused("select public.admin_delete_user($1)", [P], /./);
+    const waiting = (await rows("select id from public.prospects where bonus_status = 'Pending' order by id")).map((x) => x.id);
+    const bonuses = "select public.admin_decide_bonuses($1, $2)";
+    await db.query(bonuses, [[waiting[0]], true]); await refused(bonuses, [[waiting[0]], true], /already been decided/); await db.query(bonuses, [[waiting[1]], false]);
+    await as(P); expect(await value("select net from public.reposts")).toBe(480); // (500 + 100) less 20%
+    await db.query("select public.save_bank_account($1, '058', 'GTBank', '0001234567', 'P')", [TOKEN]);
+    await refused("select public.request_payout(481)", [], /more than/); await db.query("select public.request_payout(480)");
+    await as(ADMIN); expect(await value(end, [item])).toMatchObject({ amount: 600 }); await refused(end, [item], /already ended/);
+    await as(A); expect(await value("select status from public.repost_campaigns where id = $1", [id])).toBe("Ended"); expect(await value("select status from public.order_items where order_id = $1", [order])).toBe("Completed");
+    await as(null); expect(await value("select public.repost_offer($1)", [code])).toBeNull(); expect(await value(click, [code, person(5)])).toBe("closed");
+    await as(P); expect(await value("select net from public.reposts")).toBe(480);
+  });
+
+  it("gives unused repost places to someone else after 48 hours", async () => {
+    const { id, repost } = await reposting();
+    await system(); await db.query("update public.repost_campaigns set slots = 1 where id = $1", [id]);
+    await db.query("insert into public.partners (owner_id, role, name, city, niche, contacts, views, base, status) values ($1, 'influencer', 'Boss', 'Lagos', 'Tech', 10, 5, 500, 'Approved')", [ADMIN]);
+    await db.query("insert into public.reposters (user_id, name, channels, audience, status) values ($1, 'Boss', 'Status', 5, 'Approved')", [ADMIN]);
+    await as(ADMIN); await refused(join, [id], /places/);
+    await system(); await db.query("update public.reposts set joined_at = now() - interval '3 days' where id = $1", [repost]);
+    await as(ADMIN); await db.query(join, [id]);
+    await as(P); expect(await value("select status from public.reposts where id = $1", [repost])).toBe("Expired"); await refused(join, [id], /places/);
+  });
+
+  it("only lets admins change photos", async () => {
+    const set = "select public.admin_set_partner_photo((select id from public.partners where demo limit 1), $1)";
+    const put = "insert into storage.objects (bucket_id, name) values ('avatars', 'x/y.jpg')";
+    await as(A); await refused(put, [], /row-level security/); await refused(set, ["x/y.jpg"], /Only admins/);
+    await as(ADMIN); await refused(set, ["x/y.jpg"], /didn’t upload/); await db.query(put); await db.query(set, ["x/y.jpg"]);
+    await as(null); expect(await value("select count(*)::int from public.partners where photo = 'x/y.jpg'")).toBe(1);
   });
 
   it("moderates chat and limits flooding", async () => {
@@ -281,6 +440,35 @@ describe.skipIf(!on)("database", () => {
     await as(P); await refused("select public.post_message('help', 'x')", [], /muted/);
   });
 
+  it("lets guests chat within limits, without tags, links or members' names", async () => {
+    const say = "select public.post_guest_message($1, $2, $3, $4)", g = "00000000-0000-4000-9000-000000000001";
+    const nick = await value("select nick from public.profiles where id = $1", [P]);
+    await as(null);
+    await refused(say, ["general", g, nick, "hi"], /belongs to a member/); await refused(say, ["general", g, "Fire_Team", "hi"], /belongs to a member/);
+    await refused(say, ["general", g, "Zed", `hi @${nick}`], /Sign in to tag/); await refused(say, ["general", g, "Zed", "see spam.com now"], /share links/);
+    await refused(say, ["nowhere", g, "Zed", "hi"], /doesn’t exist/); await refused("select public.find_nicks('a')", [], /permission denied/);
+    for (let i = 0; i < 6; i++) await db.query(say, ["general", g, "Zed", `Hello 🔥 ${i}`]);
+    await refused(say, ["general", g, "Zed", "x"], /too quickly/);
+    const id = await value("select id from public.messages where nick = 'Zed' and guest limit 1");
+    await as(A); await refused("select public.admin_block_guest($1)", [id], /Only admins/);
+    expect(await value("select public.find_nicks($1)", [(nick as string).slice(0, 2)])).toContain(nick);
+    await db.query("select public.post_message('general', $1)", [`Hey @${nick} @${nick} @nobody`]);
+    expect(await value("select count(*)::int from public.mentions")).toBe(0);
+    await as(P); expect((await rows("select room, seen from public.mentions"))).toEqual([{ room: "general", seen: false }]);
+    await db.query("select public.see_mentions('general')"); expect(await value("select seen from public.mentions")).toBe(true);
+    await as(ADMIN); await db.query("select public.admin_block_guest($1)", [id]);
+    await system(); await db.query("update private.guest_posts set created_at = now() - interval '1 hour'");
+    await as(null); expect(await value("select count(*)::int from public.messages where nick = 'Zed' and guest")).toBe(0);
+    await refused(say, ["general", g, "Zed", "back"], /can’t post right now/);
+    // Others on the same network are only held for the first hour.
+    const other = "00000000-0000-4000-9000-000000000002";
+    await system(); await db.query("update private.guest_blocks set network = '\\x01'"); await db.query("select set_config('request.headers', '{\"x-forwarded-for\":\"203.0.113.9\"}', true)");
+    await db.query("update private.guest_blocks set network = private.network()");
+    await as(null); await refused(say, ["general", other, "Yan", "hi"], /can’t post right now/);
+    await system(); await db.query("update private.guest_blocks set until = until - interval '2 hours'");
+    await as(null); await db.query(say, ["general", other, "Yan", "hi"]); await refused(say, ["general", g, "Zed", "back"], /can’t post right now/);
+  });
+
   it("only lets people listen to their own live updates", async () => {
     const can = async (who: string | null, topic: string) => {
       await system(); await db.query("select set_config('realtime.topic', $1, true)", [topic]);
@@ -291,4 +479,4 @@ describe.skipIf(!on)("database", () => {
     expect([await can(null, "wof:public"), await can(null, "wof:admin"), await can(A, "wof:admin"), await can(ADMIN, "wof:admin"), await can(A, `wof:user:${A}`), await can(A, `wof:user:${P}`)])
       .toEqual([true, false, false, true, true, false]);
   });
-}, 60_000);
+});

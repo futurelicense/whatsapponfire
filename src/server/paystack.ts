@@ -101,7 +101,8 @@ export async function refund(accessToken: string, target: { itemId?: string; pay
     const known = await lookUp(job.id);
     return known ? { status: await record(job.id, known) } : send(job);
   }
-  return send(await rpc<RefundJob>(db, "admin_start_refund", { p_item: target.itemId ?? null, p_payment: target.payment ?? null, p_note: target.note ?? "" }));
+  const job = await rpc<RefundJob | null>(db, "admin_start_refund", { p_item: target.itemId ?? null, p_payment: target.payment ?? null, p_note: target.note ?? "" });
+  return job ? send(job) : { status: "nothing left to return" }; // A repost campaign that spent its whole budget.
 }
 async function refreshRefunds(payment: string) {
   for (const id of await rpc<string[]>(database(), "server_open_refunds", { p_token: serverToken(), p_payment: payment })) {

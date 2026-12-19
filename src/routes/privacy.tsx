@@ -15,8 +15,12 @@ function Privacy() {
           <li>Your account details, cart, orders, applications, payout requests and messages are stored in our database, hosted by Supabase in Frankfurt, Germany.</li>
           <li>Your name, email, mobile number and orders are visible to you and our admins. A partner you book sees your business name and campaign brief, not your email or number.</li>
           <li>Approved partner profiles and public chat messages, including your nickname, are visible to everyone.</li>
-          <li>We don’t connect to WhatsApp, scrape contacts, validate numbers or send messages.</li>
-          <li>Audience campaigns require explicit opt-in to a named business and purpose. The sample CSV has placeholders only.</li>
+          <li>We don’t connect to WhatsApp, scrape contacts or send messages.</li>
+          <li>Phone numbers in our contact packages are loaded by our admins and sold once per package to a paying business. If your number is listed and you want it removed, contact us and we’ll take it out of unsold lists.</li>
+          <li>If you open a link shared by a reposter, we record the visit with a random ID kept in your browser, and a scrambled form of your network address used to spot fake sign-ups.</li>
+          <li>If you sign up on one of those pages, the brand named there and our admins can see your name, phone number and email. The reposter sees only that someone signed up.</li>
+          <li>Screenshots sent as proof of a repost are visible to the reposter, the brand and our admins.</li>
+          <li>You can chat as a guest. We show the name you choose, and keep a random ID and a scrambled form of your network address to limit spam and block abuse.</li>
           <li>Payments are handled by Paystack. They receive your billing email and order amount, and you give your card details to them, not to us.</li>
           <li>Partners’ bank details are visible only to them and our admins, and are used to send payouts.</li>
         </ul>

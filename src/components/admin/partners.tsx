@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { DataTable, Modal, Row, SafeLink } from "@/components/ui";
+import { Avatar, DataTable, Modal, Row, SafeLink } from "@/components/ui";
 import { useUi } from "@/components/ui-provider";
 import { admin } from "@/lib/api";
 import { CITIES, INFLUENCER_NICHES } from "@/lib/catalog";
 import { APPLICATION_STATUSES, type Partner, type Role } from "@/lib/domain";
 import { count, date, money } from "@/lib/format";
+import { uploadPhoto, removePhoto } from "@/lib/images";
 import { useStore } from "@/lib/store";
 import { Field, Panel, StatusSelect, values } from "./shared";
 
@@ -28,7 +29,7 @@ export function Partners({ role }: { role: Role }) {
       }))} />
       {open && !form && (
         <Modal label="Profile details" onClose={() => setOpenId(null)}>
-          <h2>{open.name}</h2>
+          <div className="profilehead"><Avatar id={open.id} name={open.name} photo={open.photo} /><h2>{open.name}</h2></div>
           <Row label="Owner">{source(open)}</Row>
           <Row label="Added">{date(open.createdAt)}</Row>
           <Row label="Location">{open.city}</Row>
@@ -56,10 +57,17 @@ function PartnerForm({ role, partner: p, onClose }: { role: Role; partner: Partn
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const v = values(e.currentTarget);
-    const ok = await run(() => admin.savePartner(p?.id ?? null, {
+    const file = (e.currentTarget.elements.namedItem("photo") as HTMLInputElement).files?.[0];
+    const ok = await run(async () => {
+      const id = await admin.savePartner(p?.id ?? null, {
       role, name: v.text("name"), city: v.text("city"), niche: v.text("niche"), tier: v.text("tier"), portfolio: v.text("portfolio"),
       contacts: v.number("contacts"), views: v.number("views"), base: v.number("base"), rates: { "45": v.number("r45"), "60": v.number("r60"), "120": v.number("r120") },
-    }), p ? "Profile saved" : "Profile added and listed");
+      });
+      const dropped = v.checked("removePhoto");
+      if (file) await admin.setPartnerPhoto(id, await uploadPhoto(id, file));
+      else if (dropped) await admin.setPartnerPhoto(id, null);
+      if ((file || dropped) && p?.photo) await removePhoto(p.photo);
+    }, p ? "Profile saved" : "Profile added and listed");
     if (ok) onClose();
   }
   const amount = (label: string, name: string, value: number | undefined, min = 100) => <Field label={label} name={name} type="number" required min={min} step={1} defaultValue={value} />;
@@ -69,6 +77,8 @@ function PartnerForm({ role, partner: p, onClose }: { role: Role; partner: Partn
       {!p && <p>You’ll manage this profile’s bookings yourself, as it isn’t linked to a member’s account.</p>}
       <form className="fields gap" onSubmit={save}>
         <Field label="Display name" name="name" required maxLength={40} defaultValue={p?.name} />
+        <label className="field">Profile photo (optional)<input name="photo" type="file" accept="image/*" /></label>
+        {p?.photo && <label className="check"><input type="checkbox" name="removePhoto" /> Remove the current photo</label>}
         <Field label="Location" name="city" required maxLength={40} list="cities" defaultValue={p?.city} />
         <datalist id="cities">{CITIES.map((c) => <option key={c} value={c} />)}</datalist>
         <Field label="Niche" name="niche" required maxLength={40} list="niches" defaultValue={p?.niche} />

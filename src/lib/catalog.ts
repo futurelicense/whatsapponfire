@@ -30,7 +30,6 @@ export const LEAD_INTERESTS = [
   "Retail & services",
   "General interest",
 ] as const;
-export const LEAD_VOLUMES = [50, 100, 250, 500] as const;
 
 export const ROOMS = [
   { id: "general", name: "General", topic: "Meet the community and start a conversation." },

@@ -35,6 +35,7 @@ function ItemModal({ item, onClose }: { item: OrderItem; onClose: () => void }) 
   const order = useStore((s) => s.orders.find((o) => o.id === item.orderId));
   const attempts = useStore((s) => s.payments.some((p) => p.orderId === item.orderId));
   const refund = useStore((s) => s.refunds.find((r) => r.itemId === item.id));
+  const access = useStore((s) => s.contactAccess.find((a) => a.itemId === item.id));
   const [editing, setEditing] = useState(false);
 
   async function saveBrief(e: FormEvent<HTMLFormElement>) {
@@ -80,6 +81,7 @@ function ItemModal({ item, onClose }: { item: OrderItem; onClose: () => void }) 
       {item.partnerId && <Row label={`Commission (${item.commission}%)`}>{money(item.fee)}</Row>}
       <Row label="Status">{item.status}</Row>
       <Row label="Delivery">{item.proofUrl ? <SafeLink url={item.proofUrl} /> : "Not submitted"}</Row>
+      {access && <Row label="Contacts">{access.ready} of {item.quantity} ready · copied {access.copiesMade} time{access.copiesMade === 1 ? "" : "s"}</Row>}
       {item.proofNote && <Row label="Partner note">{item.proofNote}</Row>}
       {refund && <Row label="Refund">{refund.status}</Row>}
       <div className="divider" />

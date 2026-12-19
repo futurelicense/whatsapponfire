@@ -2,27 +2,30 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Activity, Moderation, Packages, SettingsForm } from "@/components/admin/content";
 import { Payments, Payouts } from "@/components/admin/money";
+import { ContactPackages, CopyRequests } from "@/components/admin/contacts";
 import { Items } from "@/components/admin/orders";
+import { CampaignTable } from "@/components/reposts";
+import { Reposters } from "@/components/admin/reposters";
 import { Partners } from "@/components/admin/partners";
 import { Panel } from "@/components/admin/shared";
 import { Users } from "@/components/admin/users";
 import { RequireAccount } from "@/components/RequireAccount";
 import { DataTable, PageHead, pageTitle, Stat, StatusChip } from "@/components/ui";
-import { adminTotals, allOrders, isAdmin, orderStatus, orderTotal, type AppState } from "@/lib/domain";
+import { adminTotals, allOrders, isAdmin, orderStatus, orderTotal, shortOrders, type AppState } from "@/lib/domain";
 import { money, oneOf } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
 const TABS = [
   { id: "overview", label: "Overview" },
-  { id: "shoutout", label: "ShoutOut orders" }, { id: "ugc", label: "UGC orders" }, { id: "leads", label: "Contact orders" }, { id: "fire", label: "Fire Campaigns" },
+  { id: "shoutout", label: "ShoutOut orders" }, { id: "ugc", label: "UGC orders" }, { id: "leads", label: "Contact orders" }, { id: "fire", label: "Fire Campaigns" }, { id: "repost", label: "Repost campaigns" },
   { id: "payments", label: "Payments & refunds" }, { id: "payouts", label: "Payouts" },
-  { id: "influencer", label: "Influencers" }, { id: "creator", label: "Creators" }, { id: "packages", label: "Packages" },
+  { id: "influencer", label: "Influencers" }, { id: "creator", label: "Creators" }, { id: "reposters", label: "Reposters" }, { id: "contacts", label: "Contact packages" }, { id: "packages", label: "Fire packages" },
   { id: "users", label: "Users" }, { id: "moderation", label: "Chat moderation" }, { id: "settings", label: "Prices & settings" }, { id: "activity", label: "Activity log" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 const SCREENS: Record<TabId, () => ReactNode> = {
-  overview: () => <Overview />, shoutout: () => <Items kind="shoutout" />, ugc: () => <Items kind="ugc" />, leads: () => <Items kind="leads" />, fire: () => <Items kind="fire" />,
-  payments: () => <Payments />, payouts: () => <Payouts />, influencer: () => <Partners role="influencer" />, creator: () => <Partners role="creator" />, packages: () => <Packages />,
+  overview: () => <Overview />, shoutout: () => <Items kind="shoutout" />, ugc: () => <Items kind="ugc" />, leads: () => <><CopyRequests /><Items kind="leads" /></>, contacts: () => <ContactPackages />, fire: () => <Items kind="fire" />, repost: () => <Campaigns />,
+  payments: () => <Payments />, payouts: () => <Payouts />, influencer: () => <Partners role="influencer" />, creator: () => <Partners role="creator" />, reposters: () => <Reposters />, packages: () => <Packages />,
   users: () => <Users />, moderation: () => <Moderation />, settings: () => <SettingsForm />, activity: () => <Activity />,
 };
 
@@ -58,13 +61,24 @@ function Admin() {
 const todo = (s: AppState): { tab: TabId; label: string; count: number }[] => [
   { tab: "influencer" as const, label: "Influencer applications", count: s.partners.filter((p) => p.role === "influencer" && p.status === "Pending review").length },
   { tab: "creator" as const, label: "Creator applications", count: s.partners.filter((p) => p.role === "creator" && p.status === "Pending review").length },
+  { tab: "reposters" as const, label: "Reposter applications", count: s.reposters.filter((r) => r.status === "Pending review").length },
+  { tab: "repost" as const, label: "Repost campaigns to review", count: s.campaigns.filter((c) => c.status === "In review").length },
+  { tab: "repost" as const, label: "Repost proofs to check", count: s.reposts.filter((r) => r.status === "In review").length },
+  { tab: "repost" as const, label: "Sign-up bonuses to decide", count: s.prospects.filter((p) => p.bonusStatus === "Pending").length },
   ...(["shoutout", "ugc"] as const).map((kind) => ({ tab: kind, label: kind === "ugc" ? "UGC deliveries to check" : "ShoutOut deliveries to check", count: s.items.filter((i) => i.kind === kind && i.status === "In review").length })),
-  ...(["leads", "fire"] as const).map((kind) => ({ tab: kind, label: kind === "fire" ? "Fire Campaigns to start" : "Contact orders to start", count: s.items.filter((i) => i.kind === kind && i.status === "Confirmed").length })),
+  { tab: "fire" as const, label: "Fire Campaigns to start", count: s.items.filter((i) => i.kind === "fire" && i.status === "Confirmed").length },
+  { tab: "leads" as const, label: "Requests to copy contacts again", count: s.contactAccess.filter((a) => a.requestedAt).length },
+  { tab: "contacts" as const, label: "Paid contact orders short of numbers", count: shortOrders(s).length },
   { tab: "payouts" as const, label: "Payouts to review or pay", count: s.payouts.filter((w) => w.status === "Requested" || w.status === "Approved").length },
   { tab: "payments" as const, label: "Payments to resolve", count: s.payments.filter((p) => (p.status === "Duplicate" || p.status === "Review") && !s.refunds.some((r) => r.payment === p.reference)).length },
   { tab: "payments" as const, label: "Refunds that are stuck", count: s.refunds.filter((r) => r.status === "Failed" || r.status === "Needs attention").length },
   { tab: "moderation" as const, label: "Reported messages", count: new Set(s.reports.map((r) => r.messageId)).size },
 ].filter((x) => x.count > 0);
+
+function Campaigns() {
+  const campaigns = useStore((s) => s.campaigns);
+  return <Panel title="Repost campaigns" sub="Open one to review it, check proofs and decide bonuses."><CampaignTable campaigns={campaigns} /></Panel>;
+}
 
 function Overview() {
   const s = useStore((x) => x);

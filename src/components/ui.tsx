@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { BRAND } from "@/lib/catalog";
 import { initials } from "@/lib/format";
+import { photoUrl } from "@/lib/images";
 
 export const pageTitle = (title: string) => ({ meta: [{ title: `${title} | ${BRAND.full}` }] });
 
@@ -32,7 +33,7 @@ export const Chip = ({ children, neutral }: { children: ReactNode; neutral?: boo
 );
 
 export const StatusChip = ({ status }: { status: string }) => (
-  <Chip neutral={!["Completed", "Approved", "Paid", "Refunded", "Active"].includes(status)}>{status}</Chip>
+  <Chip neutral={!["Completed", "Approved", "Paid", "Refunded", "Active", "Live"].includes(status)}>{status}</Chip>
 );
 
 export const Stat = ({ label, value, sub }: { label: string; value: ReactNode; sub: string }) => (
@@ -52,9 +53,8 @@ export const Row = ({ label, children }: { label: string; children: ReactNode })
 
 const tones = ["", "alt", "third"];
 export const tone = (id: string) => tones[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % 3];
-export const Avatar = ({ id, name }: { id: string; name: string }) => (
-  <div className={`avatar ${tone(id)}`} aria-hidden="true">{initials(name)}</div>
-);
+export const Avatar = ({ id, name, photo }: { id: string; name: string; photo?: string | null }) =>
+  photo ? <img className="avatar" src={photoUrl(photo)} alt="" loading="lazy" width={48} height={48} /> : <div className={`avatar ${tone(id)}`} aria-hidden="true">{initials(name)}</div>;
 
 export function Segmented<T extends string>({ label, options, value, onChange }: {
   label: string; options: readonly { id: T; label: string }[]; value: T; onChange: (id: T) => void;

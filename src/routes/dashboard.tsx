@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ContactList } from "@/components/ContactList";
+import { CampaignTable } from "@/components/reposts";
 import { RequireAccount } from "@/components/RequireAccount";
 import { DataTable, Modal, PageHead, pageTitle, SafeLink, SectionHead, Stat, StatusChip } from "@/components/ui";
 import { useUi } from "@/components/ui-provider";
 import { cancelOrder } from "@/lib/api";
-import { isLive, myOrders, orderStatus, orderTotal, type Account, type ItemKind, type Order } from "@/lib/domain";
+import { isLive, myCampaigns, myOrders, orderStatus, orderTotal, type Account, type ItemKind, type Order } from "@/lib/domain";
 import { count, date, money } from "@/lib/format";
 import { payForOrder } from "@/lib/payments";
 import { useStore } from "@/lib/store";
@@ -15,7 +17,7 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 const KINDS: { id: ItemKind; label: string }[] = [
-  { id: "shoutout", label: "ShoutOuts" }, { id: "ugc", label: "UGC" }, { id: "leads", label: "Audience" }, { id: "fire", label: "Fire" },
+  { id: "shoutout", label: "ShoutOuts" }, { id: "ugc", label: "UGC" }, { id: "leads", label: "Audience" }, { id: "fire", label: "Fire" }, { id: "repost", label: "Reposts" },
 ];
 
 function Dashboard() {
@@ -31,6 +33,7 @@ function Hub({ account }: { account: Account }) {
   const { order: openId } = Route.useSearch();
   const navigate = Route.useNavigate();
   const orders = useStore(myOrders);
+  const campaigns = useStore(myCampaigns);
   const items = orders.flatMap((o) => o.items).filter(isLive);
   const done = items.filter((i) => i.status === "Completed");
   const spend = KINDS.map((k) => ({ ...k, total: items.filter((i) => i.kind === k.id).reduce((a, i) => a + i.price, 0) }));
@@ -59,9 +62,16 @@ function Hub({ account }: { account: Account }) {
             <Link className="button primary" to="/shoutouts">Book a ShoutOut</Link>
             <Link className="button outline" to="/creators">Create a UGC ad</Link>
             <Link className="button outline" to="/audience">Build an audience</Link>
+            <Link className="button outline" to="/repost">Launch a repost campaign</Link>
           </div>
         </div>
       </div>
+      {campaigns.length > 0 && (
+        <>
+          <SectionHead title="Repost campaigns" sub="Follow each prospect from click to sign-up to action." />
+          <CampaignTable campaigns={campaigns} />
+        </>
+      )}
       <SectionHead title="Campaign orders" sub="Status updates appear here as partners and admins act on them." />
       <DataTable
         head={["Campaign", "Reference", "Placed", "Amount", "Status", "Details"]}
@@ -79,6 +89,7 @@ function Hub({ account }: { account: Account }) {
 function OrderModal({ order, onClose }: { order: Order; onClose: () => void }) {
   const { run, busy } = useUi();
   const refunds = useStore((s) => s.refunds);
+  const campaign = useStore((s) => s.campaigns.find((c) => c.orderId === order.id));
   const unpaid = !order.paidAt && order.items.some((i) => i.status === "Awaiting payment");
   return (
     <Modal label={`Order ${order.id}`} onClose={onClose}>
@@ -90,6 +101,7 @@ function OrderModal({ order, onClose }: { order: Order; onClose: () => void }) {
           <div className="summaryrow"><strong>{i.title}</strong><StatusChip status={i.status} /></div>
           <p className="meta">{i.detail}</p>
           <p className="meta">Brief: {i.brief.objective}</p>
+          {i.contactPackage && isLive(i) && <ContactList item={i} />}
           {i.proofUrl && <p className="meta">Delivery: <SafeLink url={i.proofUrl} />{i.proofNote && ` · ${i.proofNote}`}</p>}
           <strong>{money(i.price)}</strong>
           {refunds.filter((r) => r.itemId === i.id).map((r) => <p className="meta" key={r.id}>{r.status === "Refunded" ? `Refunded ${money(r.amount)}. It can take up to 10 business days to arrive.` : `Refund of ${money(r.amount)} in progress.`}</p>)}
@@ -98,6 +110,7 @@ function OrderModal({ order, onClose }: { order: Order; onClose: () => void }) {
       <div className="summaryrow"><span>Total</span><strong>{money(orderTotal(order))}</strong></div>
       {unpaid && <button className="button primary wide" disabled={busy} onClick={() => void run(() => payForOrder(order.id))}>{busy ? "Please wait…" : `Pay ${money(orderTotal(order))}`}</button>}
       {unpaid && <button className="button outline wide" disabled={busy} onClick={() => { if (window.confirm("Cancel this unpaid order?")) void run(() => cancelOrder(order.id), "Order cancelled"); }}>Cancel order</button>}
+      {campaign && order.paidAt && <Link className="button primary wide" to="/campaign/$id" params={{ id: campaign.id }}>Open campaign results</Link>}
       <button className="button outline wide" onClick={onClose}>Done</button>
     </Modal>
   );

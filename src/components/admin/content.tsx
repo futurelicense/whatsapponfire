@@ -79,10 +79,11 @@ export function Moderation() {
       <Panel title="Messages" sub="The latest 300. Reported messages come first.">
         <DataTable head={["Room", "Nickname", "Message", "Reports", "Action"]} empty="No messages." rows={messages.map((m) => ({
           key: m.id,
-          cells: [m.room, m.nick, m.text, reports(m.id) || "None",
+          cells: [m.room, m.guest ? `${m.nick} (guest)` : m.nick, m.text, reports(m.id) || "None",
             <div className="rowactions">
               <button className="button outline" aria-label={`${m.hidden ? "Restore" : "Hide"} message from ${m.nick}`} onClick={() => void run(() => admin.setHidden(m.id, !m.hidden), m.hidden ? "Message restored" : "Message hidden")}>{m.hidden ? "Restore" : "Hide"}</button>
               <button className="button outline" aria-label={`Delete message from ${m.nick}`} onClick={() => { if (window.confirm("Delete this message for good?")) void run(() => admin.deleteMessage(m.id), "Message deleted"); }}>Delete</button>
+              {m.guest && <button className="button outline" aria-label={`Block guest ${m.nick}`} onClick={() => { if (window.confirm(`Block ${m.nick} for 7 days and hide all their messages?`)) void run(() => admin.blockGuest(m.id), "Guest blocked"); }}>Block</button>}
               {reports(m.id) > 0 && <button className="button outline" onClick={() => void run(() => admin.dismissReports(m.id), "Report dismissed")}>Dismiss</button>}
             </div>],
         }))} />
@@ -100,6 +101,7 @@ export function SettingsForm() {
     void run(() => admin.saveSettings({
       support: v.text("support"), rules: v.text("rules"), influencerCommission: v.number("influencer"), ugcCommission: v.number("ugc"),
       photoExtra: v.number("photo"), videoExtra: v.number("video"), leadFileRate: v.number("file"), leadLinkRate: v.number("link"),
+      repostCommission: v.number("repostCommission"), repostMinFee: v.number("repostFee"), repostMinBonus: v.number("repostBonus"), guestChat: v.checked("guestChat"),
     }), "Settings saved");
   }
   const number = (label: string, name: string, value: number, min = 0, max?: number) => <Field label={label} name={name} type="number" required min={min} max={max} step={1} defaultValue={value} />;
@@ -108,9 +110,12 @@ export function SettingsForm() {
       <form key={JSON.stringify(s)} className="fields gap" onSubmit={save}>
         <div className="formrow">{number("Influencer commission (%)", "influencer", s.influencerCommission, 0, 100)}{number("UGC commission (%)", "ugc", s.ugcCommission, 0, 100)}</div>
         <div className="formrow">{number("ShoutOut photo extra (₦)", "photo", s.photoExtra)}{number("ShoutOut video extra (₦)", "video", s.videoExtra)}</div>
-        <div className="formrow">{number("Contact, numbers file (₦ each)", "file", s.leadFileRate, 2)}{number("Contact, with valid link (₦ each)", "link", s.leadLinkRate, 2)}</div>
+        <div className="formrow">{number("Usual price per contact, numbers (₦)", "file", s.leadFileRate, 2)}{number("Usual price per contact, with link (₦)", "link", s.leadLinkRate, 2)}</div>
+        <div className="formrow">{number("Repost commission (%)", "repostCommission", s.repostCommission, 0, 100)}{number("Lowest repost fee (₦)", "repostFee", s.repostMinFee, 1)}</div>
+        <div className="formrow">{number("Lowest sign-up bonus (₦)", "repostBonus", s.repostMinBonus)}</div>
         <Field label="Support email (shown in the footer)" name="support" type="email" required defaultValue={s.support} />
         <label className="field">Community rules (shown in chat)<textarea name="rules" maxLength={500} defaultValue={s.rules} /></label>
+        <label className="check"><input type="checkbox" name="guestChat" defaultChecked={s.guestChat} /> Let guests chat without an account (no links or tags)</label>
         <button className="button primary" type="submit" disabled={busy}>Save settings</button>
       </form>
     </Panel>

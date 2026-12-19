@@ -1,64 +1,72 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { Loaded } from "@/components/RequireAccount";
 import { PageHead, pageTitle, Row, Segmented, SelectField } from "@/components/ui";
 import { useUi } from "@/components/ui-provider";
-import { LEAD_CITIES, LEAD_INTERESTS, LEAD_TYPES, LEAD_VOLUMES, type LeadTypeId } from "@/lib/catalog";
-import { leadRate, quote, type Selection } from "@/lib/domain";
-import { money } from "@/lib/format";
+import { LEAD_TYPES, type LeadTypeId } from "@/lib/catalog";
+import { contactRate } from "@/lib/domain";
+import { count, money } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/audience")({ head: () => pageTitle("Audience Builder"), component: Audience });
 
 function Audience() {
-  const { book } = useUi();
-  const [leadType, setLeadType] = useState<LeadTypeId>("file");
-  const [city, setCity] = useState<string>(LEAD_CITIES[0]);
-  const [interest, setInterest] = useState<string>(LEAD_INTERESTS[0]);
-  const [volume, setVolume] = useState<number>(LEAD_VOLUMES[0]);
-  const type = LEAD_TYPES.find((t) => t.id === leadType)!;
-  const selection: Selection = { kind: "leads", leadType, city, interest, count: volume };
-  const rate = useStore((s) => leadRate(s.settings, leadType));
-  const price = useStore((s) => quote(s, selection)!.price);
-
-  function sampleFile() {
-    const rows = [1, 2].map((n) => `DEMO-00${n},DEMO-NUMBER-00${n},NOT-A-REAL-LINK,illustrative consent,product enquiry,${city}`);
-    const csv = ["lead_id,phone_placeholder,click_to_chat_placeholder,consent_status,purpose,location", ...rows].join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: "whatsapponfire-sample-leads.csv" });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   return (
     <>
-      <PageHead tag="Audience Builder" title="Grow with permission.">Reach prospects who choose to hear from your business. No scraped lists, unsolicited messages or live contact data.</PageHead>
-      <div className="split">
-        <div className="card">
-          <h3>Configure your lead campaign</h3>
-          <p>Specify the type of permission-based leads you need.</p>
-          <Segmented label="Lead type" options={LEAD_TYPES} value={leadType} onChange={setLeadType} />
-          <div className="fields">
-            <SelectField label="Target location" options={LEAD_CITIES} value={city} onChange={setCity} />
-            <SelectField label="Audience interest" options={LEAD_INTERESTS} value={interest} onChange={setInterest} />
-            <SelectField label="Requested lead volume" options={LEAD_VOLUMES} value={volume} onChange={(v) => setVolume(Number(v))} />
-          </div>
-          <div className="info gap">Leads must consent to your named business, the intended contact purpose and any data transfer. The sample file never contains real phone numbers or links.</div>
-        </div>
-        <div className="card">
-          <h3>Campaign summary</h3>
-          <Row label="Deliverable">{type.label}</Row>
-          <Row label="Location">{city}</Row>
-          <Row label="Interest">{interest}</Row>
-          <Row label="Lead target">{volume}</Row>
-          <Row label="Cost per lead">{money(rate)}</Row>
-          <div className="divider" />
-          <span className="meta">Estimated total</span>
-          <div className="price">{money(price)}</div>
-          <button className="button primary wide" onClick={() => book(selection)}>Buy contacts</button>
-          <button className="button outline wide" onClick={sampleFile}>Download sample file</button>
-          <p className="tiny">The sample has placeholder records only.</p>
-        </div>
-      </div>
+      <PageHead tag="Audience Builder" title="Grow with permission.">Pick a location and interest, choose how many contacts you want, and pay only for those.</PageHead>
+      <Loaded><Builder /></Loaded>
     </>
+  );
+}
+
+function Builder() {
+  const { book } = useUi();
+  const packages = useStore((s) => s.contactPackages.filter((p) => p.active));
+  const [leadType, setLeadType] = useState<LeadTypeId>("file");
+  const [cityChoice, setCity] = useState("");
+  const [interestChoice, setInterest] = useState("");
+  const [typed, setTyped] = useState("");
+  if (!packages.length) return <div className="card empty"><h3>No contact packages right now</h3><p>New ones appear here as soon as they’re added.</p></div>;
+
+  const cities = [...new Set(packages.map((p) => p.city))];
+  const city = cities.includes(cityChoice) ? cityChoice : cities[0]!;
+  const here = packages.filter((p) => p.city === city);
+  const p = here.find((x) => x.interest === interestChoice) ?? here[0]!;
+  const soldOut = p.available < p.minOrder;
+  const wanted = typed === "" ? p.minOrder : Number(typed);
+  const problem = soldOut ? "Sold out for now. Try another location or interest."
+    : !Number.isInteger(wanted) || wanted < p.minOrder ? `The smallest order is ${count(p.minOrder)}.`
+    : wanted > p.available ? `Only ${count(p.available)} are available.` : null;
+  const rate = contactRate(p, leadType);
+  return (
+    <div className="split">
+      <div className="card">
+        <h3>Choose your contacts</h3>
+        <Segmented label="Lead type" options={LEAD_TYPES} value={leadType} onChange={setLeadType} />
+        <div className="fields">
+          <SelectField label="Target location" options={cities} value={city} onChange={setCity} />
+          <SelectField label="Audience interest" options={here.map((x) => x.interest)} value={p.interest} onChange={setInterest} />
+          <div className="summaryrow"><span>Available now</span><strong className="price">{count(p.available)}</strong></div>
+          <label className="field">How many do you want?
+            <input type="number" inputMode="numeric" min={p.minOrder} max={p.available} step={1} value={typed === "" ? p.minOrder : typed} disabled={soldOut} onChange={(e) => setTyped(e.target.value)} aria-describedby="volume-help" />
+          </label>
+          <p id="volume-help" className={problem ? "warn" : "meta"} role={problem ? "status" : undefined}>{problem ?? `From ${count(p.minOrder)} to ${count(p.available)}.`}</p>
+        </div>
+        <div className="info gap">Once you’ve paid, you can copy your contacts once. To copy them again, you’ll need our team’s permission.</div>
+      </div>
+      <div className="card">
+        <h3>Order summary</h3>
+        <Row label="You get">{LEAD_TYPES.find((t) => t.id === leadType)!.label}</Row>
+        <Row label="Location">{p.city}</Row>
+        <Row label="Interest">{p.interest}</Row>
+        <Row label="Contacts">{problem ? "–" : count(wanted)}</Row>
+        <Row label="Price per contact">{money(rate)}</Row>
+        <div className="divider" />
+        <span className="meta">Total</span>
+        <div className="price">{problem ? "–" : money(rate * wanted)}</div>
+        <button className="button primary wide" disabled={problem !== null} onClick={() => book({ kind: "leads", leadType, packageId: p.id, count: wanted })}>Buy contacts</button>
+        <p className="tiny">We hold your contacts for an hour while you pay.</p>
+      </div>
+    </div>
   );
 }

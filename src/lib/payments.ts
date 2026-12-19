@@ -73,4 +73,4 @@ export const confirmPayment = (reference: string) => unwrap(confirmFn({ data: { 
 export const fetchBanks = () => unwrap(banksFn(), []);
 export const saveBankAccount = async (code: string, number: string) => unwrap(saveBankFn({ data: { accessToken: await accessToken(), code, number } }), ["bank_accounts"]);
 export const sendRefund = async (target: { itemId?: string; payment?: string; refundId?: string; note?: string }) =>
-  unwrap(refundFn({ data: { accessToken: await accessToken(), itemId: "", payment: "", refundId: "", note: "", ...target } }), ["order_items", "payments", "refunds", "admin_log"]);
+  unwrap(refundFn({ data: { accessToken: await accessToken(), itemId: "", payment: "", refundId: "", note: "", ...target } }), ["order_items", "payments", "refunds", "admin_log", "repost_campaigns", "reposts"]);

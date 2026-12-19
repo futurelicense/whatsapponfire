@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Clapperboard, Megaphone } from "lucide-react";
+import { Clapperboard, Megaphone, Repeat2 } from "lucide-react";
 import { PageHead, pageTitle, StatusChip } from "@/components/ui";
 import { applications } from "@/lib/domain";
 import { useStore } from "@/lib/store";
@@ -33,6 +33,10 @@ function Earn() {
           <ul className="list"><li>Choose your category and rates</li><li>Get listed once your portfolio is approved</li><li>Keep {100 - settings.ugcCommission}% of every video</li></ul>
           <Link className="button primary wide" to="/apply" search={{ role: "creator" }}>Apply as creator</Link>
         </div>
+      </div>
+      <div className="callout">
+        <div><h3><Repeat2 size={20} className="green" /> Become a reposter</h3><p>Approved creators and influencers can also repost brand campaigns with their own tracked link: a fixed fee per approved post, plus a bonus for each genuine sign-up.</p></div>
+        <Link className="button primary" to="/reposter">Open reposter hub</Link>
       </div>
       <div className="callout">
         <div><h3>Already a partner?</h3><p>See your jobs, submit delivery and request a payout.</p></div>

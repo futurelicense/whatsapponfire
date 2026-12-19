@@ -3,6 +3,7 @@ import { Play } from "lucide-react";
 import { DURATIONS, FORMATS, type DurationId, type FormatId } from "@/lib/catalog";
 import { currentAccount, formatExtra, type Partner } from "@/lib/domain";
 import { count, initials, money } from "@/lib/format";
+import { photoUrl } from "@/lib/images";
 import { useStore } from "@/lib/store";
 import { Avatar, Chip, tone } from "./ui";
 import { useUi } from "./ui-provider";
@@ -21,7 +22,7 @@ export function InfluencerCard({ p, format }: { p: Partner; format?: FormatId })
   return (
     <article className="card partnercard">
       <div className="profilehead">
-        <Avatar id={p.id} name={p.name} />
+        <Avatar id={p.id} name={p.name} photo={p.photo} />
         <div><h3>{p.name}</h3><span className="meta">{p.city} · {rating(p)}</span></div>
       </div>
       <div><Chip neutral>{p.niche}</Chip></div>
@@ -44,9 +45,9 @@ export function CreatorCard({ c, duration }: { c: Partner; duration: DurationId 
   const { book } = useUi();
   return (
     <article className="card partnercard">
-      <div className={`creatorcover ${tone(c.id)}`} aria-hidden="true">{initials(c.name)} <Play size={26} /></div>
+      {c.photo ? <img className="creatorcover" src={photoUrl(c.photo)} alt="" loading="lazy" /> : <div className={`creatorcover ${tone(c.id)}`} aria-hidden="true">{initials(c.name)} <Play size={26} /></div>}
       <div className="profilehead">
-        <Avatar id={c.id} name={c.name} />
+        <Avatar id={c.id} name={c.name} photo={c.photo} />
         <div><h3>{c.name}</h3><span className="meta">{c.city} · {rating(c)}</span></div>
       </div>
       <div className="tagrow"><Chip>{c.tier}</Chip><Chip neutral>{c.niche}</Chip></div>

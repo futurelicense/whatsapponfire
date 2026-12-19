@@ -37,18 +37,18 @@ const loaders = {
   partners: async () => ({
     partners: (await all("partners", "*", ["created_at", "name", "id"])).map((p) => ({
       id: p.id, ownerId: p.owner_id, role: p.role, name: p.name, city: p.city, niche: p.niche, contacts: p.contacts, views: p.views, base: p.base,
-      rates: { "45": p.rate45, "60": p.rate60, "120": p.rate120 }, portfolio: p.portfolio, house: p.house, demo: p.demo, tier: p.tier, rating: p.rating, status: p.status, createdAt: ms(p.created_at),
+      rates: { "45": p.rate45, "60": p.rate60, "120": p.rate120 }, portfolio: p.portfolio, house: p.house, demo: p.demo, tier: p.tier, rating: p.rating, photo: p.photo, status: p.status, createdAt: ms(p.created_at),
     })),
   }),
   settings: async () => {
     const { data: r, error } = await supabase.from("settings").select("*").single();
     if (error) throw error;
-    return { settings: { support: r.support, influencerCommission: r.influencer_commission, ugcCommission: r.ugc_commission, photoExtra: r.photo_extra, videoExtra: r.video_extra, leadFileRate: r.lead_file_rate, leadLinkRate: r.lead_link_rate, rules: r.rules, mutedRooms: r.muted_rooms } };
+    return { settings: { support: r.support, influencerCommission: r.influencer_commission, ugcCommission: r.ugc_commission, photoExtra: r.photo_extra, videoExtra: r.video_extra, leadFileRate: r.lead_file_rate, leadLinkRate: r.lead_link_rate, repostCommission: r.repost_commission, repostMinFee: r.repost_min_fee, repostMinBonus: r.repost_min_bonus, guestChat: r.guest_chat, rules: r.rules, mutedRooms: r.muted_rooms } };
   },
   messages: async () => {
     const { data, error } = await supabase.from("messages").select("*").order("created_at", { ascending: false }).limit(300);
     if (error) throw error;
-    return { messages: data.reverse().map((m) => ({ id: m.id, room: m.room, userId: m.user_id, nick: m.nick, text: m.body, system: m.system, hidden: m.hidden, at: ms(m.created_at) })) };
+    return { messages: data.reverse().map((m) => ({ id: m.id, room: m.room, userId: m.user_id, nick: m.nick, text: m.body, system: m.system, guest: m.guest, hidden: m.hidden, at: ms(m.created_at) })) };
   },
   profiles: async () => ({ accounts: await all("profiles", "id, name, email, mobile, state, nick, role, suspended", ["created_at", "id"]) }),
   cart_lines: async () => ({ cart: await all("cart_lines", "id, selection, brief", ["created_at", "id"]) }),
@@ -56,7 +56,7 @@ const loaders = {
   order_items: async () => ({
     items: (await all("order_items", "*", ["-created_at", "order_id", "position"])).map((i) => ({
       id: i.id, orderId: i.order_id, business: i.business, kind: i.kind, title: i.title, detail: i.detail, price: i.price, partnerId: i.partner_id, reach: i.reach,
-      commission: i.commission, fee: i.fee, brief: i.brief, status: i.status, proofUrl: i.proof_url, proofNote: i.proof_note, createdAt: ms(i.created_at),
+      commission: i.commission, fee: i.fee, brief: i.brief, status: i.status, proofUrl: i.proof_url, proofNote: i.proof_note, contactPackage: i.contact_package, quantity: i.quantity, createdAt: ms(i.created_at),
     })),
   }),
   payouts: async () => ({ payouts: (await all("payouts", "*", ["-created_at", "id"])).map((w) => ({ id: w.id, userId: w.user_id, amount: w.amount, status: w.status, bankName: w.bank_name, accountNumber: w.account_number, accountName: w.account_name, transferReference: w.transfer_reference, createdAt: ms(w.created_at) })) }),
@@ -64,16 +64,53 @@ const loaders = {
   refunds: async () => ({ refunds: (await all("refunds", "*", ["-created_at", "id"])).map((r) => ({ id: r.id, payment: r.payment_reference, itemId: r.item_id, userId: r.user_id, amount: r.amount, status: r.status, note: r.note, createdAt: ms(r.created_at) })) }),
   bank_accounts: async () => ({ banks: (await all("bank_accounts", "*", ["user_id"])).map((b) => ({ userId: b.user_id, bankCode: b.bank_code, bankName: b.bank_name, accountNumber: b.account_number, accountName: b.account_name })) }),
   packages: async () => ({ packages: await all("packages", "id, name, price, description, items, recommended, active, position", ["position", "id"]) }),
+  contact_packages: async () => {
+    const [rows, { data: stock, error }] = await Promise.all([all("contact_packages", "*", ["city", "interest"]), supabase.rpc("contact_stock")]);
+    if (error) throw error;
+    const available = new Map((stock as { package_id: string; available: number }[]).map((x) => [x.package_id, x.available]));
+    return { contactPackages: rows.map((p) => ({ id: p.id, city: p.city, interest: p.interest, rateFile: p.rate_file, rateLink: p.rate_link, minOrder: p.min_order, active: p.active, available: available.get(p.id) ?? 0 })) };
+  },
+  contact_access: async () => ({
+    contactAccess: (await all("contact_access", "*", ["item_id"])).map((a) => ({
+      itemId: a.item_id, ready: a.ready, copiesLeft: a.copies_left, copiesMade: a.copies_made, lastCopiedAt: a.last_copied_at ? ms(a.last_copied_at) : null,
+      requestedAt: a.requested_at ? ms(a.requested_at) : null, requestNote: a.request_note, declined: a.declined_at !== null,
+    })),
+  }),
+  reposters: async () => ({ reposters: (await all("reposters", "*", ["-created_at", "user_id"])).map((r) => ({ userId: r.user_id, name: r.name, channels: r.channels, audience: r.audience, status: r.status, createdAt: ms(r.created_at) })) }),
+  repost_campaigns: async () => ({
+    campaigns: (await all("repost_campaigns", "*", ["-created_at", "id"])).map((c) => ({
+      id: c.id, orderId: c.order_id, itemId: c.item_id, userId: c.user_id, brand: c.brand, title: c.title, caption: c.caption, asset: c.asset, offer: c.offer, nextUrl: c.next_url,
+      fee: c.fee, slots: c.slots, bonus: c.bonus, maxSignups: c.max_signups, commission: c.commission, joined: c.joined, status: c.status, createdAt: ms(c.created_at),
+    })),
+  }),
+  reposts: async () => ({
+    reposts: (await all("reposts", "*", ["-joined_at", "id"])).map((r) => ({
+      id: r.id, code: r.code, campaignId: r.campaign_id, userId: r.user_id, name: r.name, status: r.status, fee: r.fee, commission: r.commission, proof: r.proof, proofViews: r.proof_views,
+      proofNote: r.proof_note, reviewNote: r.review_note, clicks: r.clicks, signups: r.signups, actions: r.actions, bonusPaid: r.bonus_paid, gross: r.gross, net: r.net, joinedAt: ms(r.joined_at),
+    })),
+  }),
+  prospects: async () => {
+    const { data, error } = await supabase.from("prospects").select("id, campaign_id, repost_id, clicked_at, signed_up_at, acted_at, bonus, bonus_status")
+      .order("signed_up_at", { ascending: false, nullsFirst: false }).order("clicked_at", { ascending: false }).limit(PAGE);
+    if (error) throw error;
+    return { prospects: data.map((p) => ({ id: p.id, campaignId: p.campaign_id, repostId: p.repost_id, clickedAt: ms(p.clicked_at), signedUpAt: p.signed_up_at ? ms(p.signed_up_at) : null, actedAt: p.acted_at ? ms(p.acted_at) : null, bonus: p.bonus, bonusStatus: p.bonus_status })) };
+  },
+  prospect_contacts: async () => {
+    const { data, error } = await supabase.from("prospect_contacts").select("*").order("created_at", { ascending: false }).limit(PAGE);
+    if (error) throw error;
+    return { contacts: data.map((c) => ({ prospectId: c.prospect_id, name: c.name, phone: c.phone, email: c.email, flag: c.flag })) };
+  },
   admin_log: async () => {
     const { data, error } = await supabase.from("admin_log").select("*").order("id", { ascending: false }).limit(300);
     if (error) throw error;
     return { log: data.map((l) => ({ id: l.id, actor: l.actor, action: l.action, target: l.target, createdAt: ms(l.created_at) })) };
   },
+  mentions: async () => ({ mentions: (await all("mentions", "message_id, room, seen", ["-created_at", "message_id"])).map((m) => ({ messageId: m.message_id, room: m.room, seen: m.seen })) }),
   reports: async () => ({ reports: (await all("reports", "*", ["message_id", "user_id"])).map((r) => ({ messageId: r.message_id, userId: r.user_id })) }),
 } satisfies Record<string, () => Promise<Partial<AppState>>>;
 export type Table = keyof typeof loaders;
-const PUBLIC: Table[] = ["partners", "settings", "messages", "packages"];
-const PRIVATE: Table[] = ["profiles", "cart_lines", "orders", "order_items", "payouts", "payments", "refunds", "bank_accounts", "reports", "admin_log"];
+const PUBLIC: Table[] = ["partners", "settings", "messages", "packages", "contact_packages"];
+const PRIVATE: Table[] = ["profiles", "cart_lines", "orders", "order_items", "payouts", "payments", "refunds", "bank_accounts", "reports", "admin_log", "reposters", "repost_campaigns", "reposts", "prospects", "prospect_contacts", "contact_access", "mentions"];
 
 /** Bumped when the user changes, so answers meant for the previous user are dropped. */
 let epoch = 0;
@@ -119,7 +156,7 @@ let sessionWork: Promise<void> | null = null;
 export function openSession(userId: string | null): Promise<void> {
   if (sessionWork && state.userId === userId && state.status !== "error") return sessionWork;
   epoch += 1;
-  set({ ...emptyState, partners: state.partners, settings: state.settings, messages: state.messages, packages: state.packages, userId });
+  set({ ...emptyState, partners: state.partners, settings: state.settings, messages: state.messages, packages: state.packages, contactPackages: state.contactPackages, userId });
   return (sessionWork = (async () => {
     const mine = epoch;
     privateChannels.forEach((c) => void supabase.removeChannel(c));

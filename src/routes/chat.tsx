@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Composer, MessageText } from "@/components/chat";
 import { Chip, Modal, PageHead, pageTitle } from "@/components/ui";
 import { useUi } from "@/components/ui-provider";
 import { ROOMS, type RoomId } from "@/lib/catalog";
-import { postMessage, reportMessage, setNick } from "@/lib/api";
-import { currentAccount } from "@/lib/domain";
+import { postGuestMessage, postMessage, reportMessage, seeMentions, setNick } from "@/lib/api";
+import { currentAccount, unseenMentions } from "@/lib/domain";
 import { oneOf, time } from "@/lib/format";
 import { useStore } from "@/lib/store";
+import { visitor } from "@/lib/visitor";
 
 export const Route = createFileRoute("/chat")({
   validateSearch: (q: Record<string, unknown>): { room?: RoomId } => ({ room: oneOf(q.room, ROOMS.map((r) => r.id)) }),
@@ -24,7 +26,11 @@ function Chat() {
   const reported = useStore((s) => new Set(s.reports.filter((r) => r.userId === s.userId).map((r) => r.messageId)));
   const muted = useStore((s) => s.settings.mutedRooms.includes(roomId));
   const rules = useStore((s) => s.settings.rules);
-  const [text, setText] = useState("");
+  const guests = useStore((s) => s.settings.guestChat);
+  const tagged = useStore((s) => new Set(s.mentions.map((m) => m.messageId)));
+  const unseen = useStore((s) => unseenMentions(s, roomId));
+  const perRoom = useStore((s) => new Map(ROOMS.map((r) => [r.id, unseenMentions(s, r.id)])));
+  const [guestName, setGuestName] = useState("");
   const [naming, setNaming] = useState(false);
   const log = useRef<HTMLDivElement>(null);
   const members = [...new Set([...messages.map((m) => m.nick), ...(account ? [account.nick] : [])])];
@@ -32,9 +38,15 @@ function Chat() {
 
   useEffect(() => { log.current?.scrollTo(0, log.current.scrollHeight); }, [roomId, messages.length]);
 
-  async function send(e: FormEvent) {
+  useEffect(() => { try { setGuestName(localStorage.getItem("wof_guest_name") ?? ""); } catch { /* Storage blocked: they type it again. */ } }, []);
+  useEffect(() => { if (unseen) void seeMentions(roomId).catch(() => {}); }, [unseen, roomId]);
+
+  const send = (text: string) => run(() => (account ? postMessage(roomId, text) : postGuestMessage(roomId, visitor(), guestName, text)));
+  function joinAsGuest(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (await run(() => postMessage(roomId, text))) setText("");
+    const name = String(new FormData(e.currentTarget).get("name")).trim();
+    try { localStorage.setItem("wof_guest_name", name); } catch { /* Remembered until reload. */ }
+    setGuestName(name);
   }
   const report = (id: string) => {
     const send = () => void run(() => reportMessage(id), "Message reported to moderation");
@@ -53,7 +65,7 @@ function Chat() {
       <div className="chat-shell">
         <aside className="channels" aria-label="Channels">
           <h3>Channels</h3>
-          {ROOMS.map((r) => <button key={r.id} className={r.id === roomId ? "active" : ""} aria-pressed={r.id === roomId} onClick={() => go(r.id)}># {r.name}</button>)}
+          {ROOMS.map((r) => <button key={r.id} className={r.id === roomId ? "active" : ""} aria-pressed={r.id === roomId} onClick={() => go(r.id)}># {r.name}{perRoom.get(r.id) ? ` (${perRoom.get(r.id)})` : ""}</button>)}
         </aside>
         <div className="chat-main">
           <div className="chat-channel-mobile">
@@ -62,12 +74,12 @@ function Chat() {
           <div className="chat-topic"><h3># {room.name}</h3><p>{room.topic}</p></div>
           <div className="chatlog" ref={log} role="log" aria-live="polite" tabIndex={0} aria-label={`Messages in ${room.name}`}>
             {messages.map((m) => (
-              <div className="message" key={m.id}>
+              <div className={`message ${tagged.has(m.id) ? "tagged" : ""}`} key={m.id}>
                 <span className="message-avatar" aria-hidden="true">{m.nick.slice(0, 2).toUpperCase()}</span>
                 <div className="message-text">
-                  <strong>{m.nick}</strong> {m.system && <Chip>Moderator</Chip>}<span className="time">{time(m.at)}</span>
-                  <p>{m.text}</p>
-                  {!m.system && m.userId !== account?.id && (
+                  <strong>{m.nick}</strong> {m.system && <Chip>Moderator</Chip>}{m.guest && <Chip neutral>Guest</Chip>}<span className="time">{time(m.at)}</span>
+                  <p><MessageText text={m.text} me={account?.nick} /></p>
+                  {!m.system && (m.userId === null || m.userId !== account?.id) && (
                     <button className="textbtn" disabled={reported.has(m.id)} aria-label={`Report message from ${m.nick}`} onClick={() => report(m.id)}>{reported.has(m.id) ? "Reported" : "Report"}</button>
                   )}
                 </div>
@@ -79,14 +91,24 @@ function Chat() {
             <div className="chat-note">This room is temporarily muted by the moderator.</div>
           ) : account ? (
             <>
-              <form className="chat-composer" onSubmit={send}>
-                <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} required autoComplete="off" aria-label="Message" placeholder={`Message #${room.name}`} />
-                <button className="button primary" type="submit">Send</button>
-              </form>
-              <div className="chat-note">Posting as {account.nick} · <button className="textbtn" onClick={() => setNaming(true)}>Change nickname</button></div>
+              <Composer room={room.name} canTag onSend={send} />
+              <div className="chat-note">Posting as {account.nick}. Type @ to tag someone. <button className="textbtn" onClick={() => setNaming(true)}>Change nickname</button></div>
+            </>
+          ) : !guests ? (
+            <div className="chat-composer"><button className="button primary wide" onClick={() => signIn()}>Sign in to join the conversation</button></div>
+          ) : guestName ? (
+            <>
+              <Composer room={room.name} onSend={send} onTagBlocked={() => signIn()} />
+              <div className="chat-note">Chatting as guest {guestName} <button className="textbtn" onClick={() => setGuestName("")}>Change name</button> · <button className="textbtn" onClick={() => signIn()}>Sign in to tag people</button></div>
             </>
           ) : (
-            <div className="chat-composer"><button className="button primary wide" onClick={() => signIn()}>Sign in to join the conversation</button></div>
+            <>
+              <form className="chat-composer" onSubmit={joinAsGuest}>
+                <input name="name" required minLength={2} maxLength={24} pattern="[A-Za-z0-9_]+" title="Letters, numbers and underscores" autoComplete="off" aria-label="Your guest name" placeholder="Choose a name" />
+                <button className="button primary" type="submit">Join as guest</button>
+              </form>
+              <div className="chat-note">Have an account? <button className="textbtn" onClick={() => signIn()}>Sign in</button></div>
+            </>
           )}
         </div>
         <aside className="members" aria-label="In this room"><h3>In this room</h3>{members.map((n) => <div className="member" key={n}>{n}</div>)}</aside>

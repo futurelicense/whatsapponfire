@@ -1,11 +1,11 @@
 import { Link, useLoaderData, useLocation, useNavigate } from "@tanstack/react-router";
 import {
-  ChartColumn, Clapperboard, Flame, Handshake, House, Megaphone, Menu, MessagesSquare, Settings, ShieldCheck, ShoppingCart, Users, Wallet, X,
+  ChartColumn, Clapperboard, Flame, Handshake, House, Megaphone, Menu, Repeat2, Share2, MessagesSquare, Settings, ShieldCheck, ShoppingCart, Users, Wallet, X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BRAND } from "@/lib/catalog";
 import { setAgeConfirmed, useAgeConfirmed } from "@/lib/age";
-import { currentAccount, isAdmin, myCart } from "@/lib/domain";
+import { currentAccount, isAdmin, myCart, unseenMentions } from "@/lib/domain";
 import { isRecovering, useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 import { Modal, Row } from "./ui";
@@ -17,11 +17,13 @@ const MARKET = [
   { to: "/creators", label: "UGC Creators", icon: Clapperboard },
   { to: "/audience", label: "Fresh WhatsApp Contacts", icon: Users },
   { to: "/fire", label: "Fire Campaigns", icon: Flame },
+  { to: "/repost", label: "Repost Campaigns", icon: Repeat2 },
   { to: "/chat", label: "Public Chat Rooms", icon: MessagesSquare },
 ] as const;
 const WORKSPACE = [
   { to: "/dashboard", label: "Advertiser Dashboard", icon: ChartColumn },
   { to: "/earn", label: "Become a Partner", icon: Handshake },
+  { to: "/reposter", label: "Reposter Hub", icon: Share2 },
   { to: "/earnings", label: "Jobs & Earnings", icon: Wallet },
   { to: "/checkout", label: "Campaign Cart", icon: ShoppingCart },
   { to: "/admin", label: "Admin Console", icon: Settings },
@@ -44,6 +46,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const recovering = useStore(isRecovering);
   const support = useStore((s) => s.settings.support);
   const cartCount = useStore((s) => myCart(s).length);
+  const tags = useStore((s) => unseenMentions(s));
   const path = useLocation({ select: (l) => l.pathname });
   const [drawer, setDrawer] = useState(false);
   const [profile, setProfile] = useState(false);
@@ -73,6 +76,9 @@ export function Shell({ children }: { children: ReactNode }) {
     toast("Signed out");
   }
 
+  // Prospects arriving from a repost see only the offer. Its form asks them to confirm their age.
+  if (path.startsWith("/r/"))
+    return <main id="main" className="landing">{children}<footer><small>Powered by <Link className="green" to="/">{BRAND.full}</Link> · <Link to="/privacy">Privacy</Link></small></footer></main>;
   return (
     <>
       <div inert={gated}>
@@ -81,7 +87,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="navwrap">
             <Brand tagline />
             <nav aria-label="Main navigation">
-              {MARKET.slice(1).map((l) => <Link key={l.to} to={l.to} activeProps={{ className: "active" }}>{l.to === "/audience" ? "Audience" : l.to === "/chat" ? "Live Chat" : l.label}</Link>)}
+              {MARKET.slice(1).filter((l) => l.to !== "/repost").map((l) => <Link key={l.to} to={l.to} activeProps={{ className: "active" }}>{l.to === "/audience" ? "Audience" : l.to === "/chat" ? `Live Chat${tags ? ` (${tags})` : ""}` : l.label}</Link>)}
             </nav>
             <div className="navright">
               <Link to="/earn" className="earnlink">Earn with us</Link>
@@ -106,7 +112,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <div className="drawer-section" key={title}>
               <span>{title}</span>
               {links.filter((l) => l.to !== "/admin" || admin).map(({ to, label, icon: Icon }) => (
-                <Link key={to} to={to} activeOptions={{ exact: to === "/" }} activeProps={{ className: "active" }} onClick={() => setDrawer(false)}><Icon size={17} /> {label}</Link>
+                <Link key={to} to={to} activeOptions={{ exact: to === "/" }} activeProps={{ className: "active" }} onClick={() => setDrawer(false)}><Icon size={17} /> {label}{to === "/chat" && tags > 0 && ` (${tags})`}</Link>
               ))}
             </div>
           ))}
