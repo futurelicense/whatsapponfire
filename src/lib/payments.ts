@@ -1,7 +1,7 @@
 /** The browser's side of payments. Handlers run on the web server; their bodies are not sent to browsers. */
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
-import { checkPayout, confirmPayout, isReference, listBanks, lookUpAccount, mode, payOut, PaystackRefusal, refund, saveBank, settle, start } from "@/server/paystack";
+import { checkPayout, confirmPayout, isReference, listBanks, lookUpAccount, mode, payOut, PaystackRefusal, refund, saveBank, settle, start, type RefundTarget } from "@/server/paystack";
 import { UserError } from "./api";
 import { reload, type Table } from "./store";
 import { supabase } from "./supabase";
@@ -40,8 +40,8 @@ const confirmFn = createServerFn({ method: "POST" })
   .validator((d: { reference: string }) => text(d, "reference") as typeof d)
   .handler(({ data }) => answer(async () => (isReference(data.reference) ? settle(data.reference) : "Unknown")));
 const refundFn = createServerFn({ method: "POST" })
-  .validator((d: { accessToken: string; itemId: string; payment: string; refundId: string; note: string }) => text(d, "accessToken", "itemId", "payment", "refundId", "note") as typeof d)
-  .handler(({ data }) => answer(() => refund(data.accessToken, { itemId: data.itemId || undefined, payment: data.payment || undefined, refundId: data.refundId || undefined, note: data.note })));
+  .validator((d: { accessToken: string; itemId: string; payment: string; refundId: string; note: string; retry: string; bankCode: string; accountNumber: string }) => text(d, "accessToken", "itemId", "payment", "refundId", "note", "retry", "bankCode", "accountNumber") as typeof d)
+  .handler(({ data }) => answer(() => refund(data.accessToken, { itemId: data.itemId || undefined, payment: data.payment || undefined, refundId: data.refundId || undefined, note: data.note, retry: data.retry === "yes", bankCode: data.bankCode, accountNumber: data.accountNumber })));
 const banksFn = createServerFn({ method: "GET" }).handler(() => answer(listBanks));
 const lookUpFn = createServerFn({ method: "POST" })
   .validator((d: { accessToken: string; code: string; number: string }) => text(d, "accessToken", "code", "number") as typeof d)
@@ -82,5 +82,5 @@ export const saveBankAccount = async (code: string, number: string, name: string
 /** Admins only, checked by the database. "pay" sends the money. */
 export const sendPayout = async (step: "pay" | "check" | "confirm", payout: string, otp = "") =>
   unwrap(payoutFn({ data: { accessToken: await accessToken(), payout, step, otp } }), ["payouts", "whatsapper_board", "admin_log"]);
-export const sendRefund = async (target: { itemId?: string; payment?: string; refundId?: string; note?: string }) =>
-  unwrap(refundFn({ data: { accessToken: await accessToken(), itemId: "", payment: "", refundId: "", note: "", ...target } }), ["order_items", "payments", "refunds", "admin_log", "repost_campaigns", "reposts"]);
+export const sendRefund = async (target: RefundTarget) =>
+  unwrap(refundFn({ data: { accessToken: await accessToken(), itemId: "", payment: "", refundId: "", note: "", bankCode: "", accountNumber: "", ...target, retry: target.retry ? "yes" : "" } }), ["order_items", "payments", "refunds", "admin_log", "repost_campaigns", "reposts"]);

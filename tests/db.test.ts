@@ -1,12 +1,12 @@
 // Runs against the real database inside transactions that are always rolled back.
 // Skipped when .env.local has no database password.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 const on = Boolean(process.env.SUPABASE_DB_PASSWORD);
-const db = new pg.Client({ host: process.env.SUPABASE_DB_HOST, user: process.env.SUPABASE_DB_USER, password: process.env.SUPABASE_DB_PASSWORD, database: "postgres", port: 5432, ssl: { rejectUnauthorized: false } });
+const db = new pg.Client({ host: process.env.SUPABASE_DB_HOST, user: process.env.SUPABASE_DB_USER, password: process.env.SUPABASE_DB_PASSWORD, database: "postgres", port: 5432, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 25_000 });
 
 const A = "00000000-0000-4000-8000-00000000000a", P = "00000000-0000-4000-8000-00000000000b", ADMIN = "00000000-0000-4000-8000-00000000000c";
 const rows = async (sql: string, args: unknown[] = []) => (await db.query(sql, args)).rows;
@@ -33,10 +33,19 @@ const settle = "select public.server_settle($1, $2, $3, $4, 'NGN', 'card')";
 const application = { role: "influencer", name: "Zed", city: "Lagos", niche: "Tech", contacts: 900, views: 400, base: 1000 };
 
 describe.skipIf(!on)("database", () => {
-  beforeAll(async () => { await db.connect(); }, 30_000);
+  let pending: string[] = [];
+  beforeAll(async () => {
+    await db.connect();
+    // Cancel blocked SQL on the server before Vitest times out and queues more work on this connection.
+    await db.query("set statement_timeout = '25s'; set lock_timeout = '10s'");
+    const done = new Set((await rows("select version from supabase_migrations.schema_migrations")).map((r) => r.version));
+    pending = readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql") && !done.has(f.split("_")[0])).sort().map((f) => readFileSync(`supabase/migrations/${f}`, "utf8"));
+  }, 30_000);
   afterAll(() => db.end());
   beforeEach(async () => {
     await db.query("begin");
+    // Exercise pending schema changes inside each rolled-back transaction, without deploying them.
+    for (const sql of pending) await db.query(sql);
     await user(A, "Ada Buyer"); await user(P, "Ada Partner"); await user(ADMIN, "FireTeam Boss");
     await db.query("update public.profiles set role = 'admin' where id = $1", [ADMIN]);
     await db.query("update public.settings set influencer_commission = 25, ugc_commission = 20, repost_commission = 20"); // Admins change the real ones.
@@ -171,6 +180,14 @@ describe.skipIf(!on)("database", () => {
     expect(await statuses()).toEqual(["Confirmed"]); // the real order is untouched
   });
 
+  it("flags overpayments, including fractional naira, for review and a refund", async () => {
+    const { reference } = await booking(false);
+    expect(await report(reference, "success", 100_001)).toBe("Review");
+    expect(await statuses()).toEqual(["Awaiting payment"]);
+    await as(ADMIN);
+    expect(await value("select public.admin_start_refund(null, $1, '')", [reference])).toMatchObject({ amount: 1000.01 });
+  });
+
   it("honours a payment that lands after the buyer cancelled, but only for what it covered", async () => {
     const pool = await stock(60);
     await as(A);
@@ -202,6 +219,23 @@ describe.skipIf(!on)("database", () => {
     await as(ADMIN); await refused("select public.admin_retry_refund($1)", [job.id], /complete/);
     await as(A); expect(await value("select status from public.refunds")).toBe("Refunded");
     await as(P); expect(await value("select count(*)::int from public.refunds")).toBe(0);
+  });
+
+  it("allocates one reference for a failed refund retry and ignores stale attempt updates", async () => {
+    const { item, reference } = await booking();
+    await as(ADMIN);
+    const job = await value("select public.admin_start_refund($1, null, '')", [item]) as { id: string; reference: string };
+    await as(null);
+    await refused("select public.server_retry_failed_refund('wrong', $1, $2)", [job.id, job.reference], /Not allowed/);
+    await value("select public.server_record_refund($1, $2, 'failed')", [TOKEN, job.reference]);
+    const retry = "select public.server_retry_failed_refund($1, $2, $3)";
+    const next = await value(retry, [TOKEN, job.id, job.reference]) as { reference: string };
+    expect(next.reference).toBe(`${job.reference}-2`);
+    expect(await value(retry, [TOKEN, job.id, job.reference])).toMatchObject({ reference: next.reference });
+    expect(await value("select public.server_open_refunds($1, $2)", [TOKEN, reference])).toBe(next.reference);
+    expect(await value("select public.server_record_refund($1, $2, 'failed')", [TOKEN, job.reference])).toBe("Unknown");
+    expect(await value("select public.server_record_refund($1, $2, 'processed')", [TOKEN, next.reference])).toBe("Refunded");
+    await refused(retry, [TOKEN, job.id, next.reference], /already complete/);
   });
 
   it("marks a payout paid by hand only with a reference, then locks it", async () => {

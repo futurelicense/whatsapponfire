@@ -45,7 +45,10 @@ payments when a buyer closes the tab early. Paystack can't reach localhost, wher
 
 - An order starts as "Awaiting payment". Partners see it only once Paystack confirms the exact amount.
 - A second payment for one order is marked "Duplicate", and an unexpected amount "Review". An admin refunds those under Payments & refunds.
-- Refunds go through Paystack: open the item under its orders tab and choose "Cancel and refund".
+- Refunds go through Paystack: open the item under its orders tab and choose "Cancel and refund". Under Money > Refunds,
+  "Check with Paystack" reconciles an attempt, "Retry refund" starts a new attempt only after Paystack confirms failure,
+  and "Provide bank details" continues a refund that needs the customer's account. Confirm those details directly with the customer.
+  Pending or uncertain attempts keep their reference so retrying cannot send the same refund twice.
 - A withdrawal is a request. An admin pays it under Money > Withdrawals through Paystack Transfers (which must be enabled on the
   Paystack account, with money in its balance), or records a transfer made by hand. Each attempt has one reference, so it can't be
   sent twice. If Paystack asks for a code, the admin enters it there.

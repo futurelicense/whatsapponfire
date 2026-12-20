@@ -1,17 +1,18 @@
 import { useLoaderData } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { DataTable, Modal, Row, Stat, StatusChip } from "@/components/ui";
 import { useUi } from "@/components/ui-provider";
 import { admin } from "@/lib/api";
 import { adminTotals, type Payout } from "@/lib/domain";
 import { date, money } from "@/lib/format";
-import { confirmPayment, sendPayout, sendRefund } from "@/lib/payments";
+import { confirmPayment, fetchBanks, sendPayout, sendRefund } from "@/lib/payments";
 import { useStore } from "@/lib/store";
 import { Field, Panel, values } from "./shared";
 
 export function Payments() {
   const { run, busy, toast } = useUi();
   const s = useStore((x) => x);
+  const [recovering, setRecovering] = useState<string | null>(null);
   const refundWhole = (reference: string, amount: number) => {
     if (window.confirm(`Refund the full ${money(amount)} for ${reference}?`))
       void run(async () => { const r = await sendRefund({ payment: reference }); toast(r.reason ?? `Refund status: ${r.status}`); });
@@ -43,13 +44,40 @@ export function Payments() {
             r.status === "Refunded" ? "–" : (
               <div className="rowactions">
                 <button className="button outline" disabled={busy} onClick={() => void run(async () => { const x = await sendRefund({ refundId: r.id }); toast(x.reason ?? `Refund status: ${x.status}`); })}>Check with Paystack</button>
+                {r.status === "Failed" && <button className="button primary" disabled={busy} onClick={() => { if (window.confirm(`Retry the ${money(r.amount)} refund? This sends a new attempt only if Paystack confirms the previous one failed.`)) void run(async () => { const x = await sendRefund({ refundId: r.id, retry: true }); toast(x.reason ?? `Refund status: ${x.status}`); }); }}>Retry refund</button>}
+                {r.status === "Needs attention" && <button className="button primary" disabled={busy} onClick={() => setRecovering(r.id)}>Provide bank details</button>}
                 {r.status !== "Processing" && <button className="button outline" disabled={busy} onClick={() => byHand(r.id)}>Mark returned</button>}
               </div>
             )],
         }))} />
       </Panel>
+      {recovering && <RefundBankModal id={recovering} onClose={() => setRecovering(null)} />}
     </>
   );
+}
+
+function RefundBankModal({ id, onClose }: { id: string; onClose: () => void }) {
+  const { run, busy, toast } = useUi();
+  const [banks, setBanks] = useState<{ code: string; name: string }[] | null>(null);
+  useEffect(() => { void run(async () => setBanks(await fetchBanks())).then((ok) => { if (!ok) onClose(); }); }, []);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const v = values(e.currentTarget);
+    if (!window.confirm("Send this refund to the customer’s bank account? Confirm these details with the customer first.")) return;
+    if (await run(async () => {
+      const result = await sendRefund({ refundId: id, retry: true, bankCode: v.text("bank"), accountNumber: v.text("number") });
+      toast(result.reason ?? `Refund status: ${result.status}`);
+    })) onClose();
+  }
+  return <Modal label="Customer’s refund account" onClose={onClose}>
+    <h2>Customer’s refund account</h2>
+    <p>Use bank details confirmed directly with the customer who paid.</p>
+    <form className="fields gap" onSubmit={submit}>
+      <label className="field">Customer’s bank<select name="bank" required defaultValue="" disabled={!banks}><option value="">{banks ? "Choose a bank" : "Loading banks…"}</option>{banks?.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}</select></label>
+      <Field label="Customer’s account number" name="number" required inputMode="numeric" pattern="[0-9]{10}" minLength={10} maxLength={10} />
+      <button className="button primary" disabled={busy || !banks} type="submit">Continue refund</button>
+    </form>
+  </Modal>;
 }
 
 export function Payouts() {

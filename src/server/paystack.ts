@@ -77,29 +77,57 @@ export async function start(accessToken: string, orderId: string, origin: string
 
 /* ---------- Refunds ---------- */
 
-interface RefundJob { id: string; payment: string; amount: number }
+interface RefundJob { id: string; reference: string; payment: string; amount: number }
+interface ProviderRefund { id: number; reference: string; status: string }
+export interface RefundTarget { itemId?: string; payment?: string; refundId?: string; note?: string; retry?: boolean; bankCode?: string; accountNumber?: string }
 const record = (id: string, status: string) => rpc<string>(database(), "server_record_refund", { p_token: serverToken(), p_refund: id, p_status: status });
-async function lookUp(id: string): Promise<string | null> {
+async function lookUp(id: string): Promise<ProviderRefund | null> {
   const { data } = await paystack(`/refund?reference=${id}`);
-  return data.find((r: any) => r.reference === id)?.status ?? null;
+  return data.find((r: ProviderRefund) => r.reference.toLowerCase() === id.toLowerCase()) ?? null;
 }
-/** Our refund id is Paystack's refund reference, which it accepts only once: repeating this can't refund twice. */
+/** One provider reference per attempt: repeating an ambiguous request cannot refund twice. */
 async function send(job: RefundJob): Promise<{ status: string; reason?: string }> {
   try {
-    const { data } = await paystack("/refund", { transaction: job.payment, amount: job.amount * 100, reference: job.id });
-    return { status: await record(job.id, data.status) };
+    const { data } = await paystack("/refund", { transaction: job.payment, amount: Math.round(job.amount * 100), reference: job.reference });
+    return { status: await record(job.reference, data.status) };
   } catch (error) {
     if (!(error instanceof PaystackRefusal)) return { status: "Processing", reason: "Paystack didn’t answer. Use “Check with Paystack” in a minute." };
-    if (error.status === 409) return { status: await record(job.id, (await lookUp(job.id)) ?? "pending") };
-    return { status: await record(job.id, "failed"), reason: error.message };
+    if (error.status === 409) return { status: await record(job.reference, (await lookUp(job.reference))?.status ?? "pending") };
+    return { status: await record(job.reference, "failed"), reason: error.message };
   }
 }
-export async function refund(accessToken: string, target: { itemId?: string; payment?: string; refundId?: string; note?: string }) {
+export async function refund(accessToken: string, target: RefundTarget) {
   const db = database(accessToken);
   if (target.refundId) {
-    const job = await rpc<RefundJob>(db, "admin_retry_refund", { p_refund: target.refundId });
-    const known = await lookUp(job.id);
-    return known ? { status: await record(job.id, known) } : send(job);
+    let job = await rpc<RefundJob>(db, "admin_retry_refund", { p_refund: target.refundId });
+    const known = await lookUp(job.reference);
+    if (!known) return send(job); // A timed-out initial request may never have reached Paystack.
+    const status = await record(job.reference, known.status);
+    if (status === "Unknown" || status === "Refunded") return { status };
+    if (known.status === "failed") {
+      if (!target.retry) return { status, reason: "Paystack confirmed this attempt failed. Choose Retry refund to send a new attempt." };
+      job = await rpc<RefundJob>(database(), "server_retry_failed_refund", { p_token: serverToken(), p_refund: job.id, p_previous: job.reference });
+      return send(job);
+    }
+    if (known.status === "needs-attention") {
+      if (!target.retry) return { status, reason: "Paystack needs the customer’s bank details. Choose Provide bank details to continue." };
+      if (!/^\d{10}$/.test(target.accountNumber ?? "")) throw new PaystackRefusal("Enter the customer’s 10-digit account number.", 422);
+      const bank = (await listBanks()).find((b) => b.code === target.bankCode);
+      if (!bank?.id) throw new PaystackRefusal("Choose the customer’s bank from the list.", 422);
+      // Reserve the recovery before money moves; a refund returned manually in the meantime stays closed.
+      const preparing = await record(job.reference, "processing");
+      if (preparing !== "Processing") return { status: preparing };
+      try {
+        const { data } = await paystack(`/refund/retry_with_customer_details/${known.id}`, {
+          refund_account_details: { currency: "NGN", account_number: target.accountNumber, bank_id: String(bank.id) },
+        });
+        return { status: await record(job.reference, data.status) };
+      } catch (error) {
+        if (error instanceof PaystackRefusal) return { status: await record(job.reference, known.status), reason: error.message };
+        return { status: preparing, reason: "Paystack didn’t answer. Check with Paystack before trying again." };
+      }
+    }
+    return { status };
   }
   const job = await rpc<RefundJob | null>(db, "admin_start_refund", { p_item: target.itemId ?? null, p_payment: target.payment ?? null, p_note: target.note ?? "" });
   return job ? send(job) : { status: "nothing left to return" }; // A repost campaign that spent its whole budget.
@@ -107,24 +135,24 @@ export async function refund(accessToken: string, target: { itemId?: string; pay
 async function refreshRefunds(payment: string) {
   for (const id of await rpc<string[]>(database(), "server_open_refunds", { p_token: serverToken(), p_payment: payment })) {
     const status = await lookUp(id);
-    if (status) await record(id, status);
+    if (status) await record(id, status.status);
   }
 }
 
 /* ---------- Bank accounts ---------- */
 
-export interface Bank { code: string; name: string }
+export interface Bank { id: number; code: string; name: string }
 let banks: { at: number; list: Bank[] } | undefined;
 export async function listBanks(): Promise<Bank[]> {
   if (banks && Date.now() - banks.at < 86_400_000) return banks.list;
-  const found = new Map<string, string>();
+  const found = new Map<string, Bank>();
   let next: string | null = "";
   for (let page = 0; next !== null && page < 20; page++) {
     const answer: any = await paystack(`/bank?country=nigeria&currency=NGN&use_cursor=true&perPage=100${next ? `&next=${encodeURIComponent(next)}` : ""}`);
-    for (const b of answer.data) if (b.active !== false && !b.is_deleted) found.set(b.code, b.name);
+    for (const b of answer.data) if (b.active !== false && !b.is_deleted) found.set(b.code, { id: b.id, code: b.code, name: b.name });
     next = answer.meta?.next ?? null;
   }
-  const list = [...found].map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name));
+  const list = [...found.values()].sort((a, b) => a.name.localeCompare(b.name));
   banks = { at: Date.now(), list };
   return list;
 }
@@ -171,7 +199,7 @@ export async function payOut(accessToken: string, payout: string): Promise<Outco
     return { status: await recordTransfer(job.reference, "missing", undefined, reason), reason };
   }
   try {
-    const { data } = await paystack("/transfer", { source: "balance", amount: job.amount * 100, recipient, reference: job.reference, reason: "WhatsAppOnFire payout", currency: "NGN" });
+    const { data } = await paystack("/transfer", { source: "balance", amount: Math.round(job.amount * 100), recipient, reference: job.reference, reason: "WhatsAppOnFire payout", currency: "NGN" });
     return { status: await recordTransfer(job.reference, data.status, data.transfer_code) };
   } catch (error) {
     const unsure = { status: "Sending", reason: "Paystack didn’t answer. Use “Check with Paystack” in a minute." };
