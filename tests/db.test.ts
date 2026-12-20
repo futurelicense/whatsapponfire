@@ -332,17 +332,42 @@ describe.skipIf(!on)("database", () => {
     await as(P); await refused(pay, [3000], /unavailable/);
     const late = await start(order);
     // An unpaid hold lapses after an hour, and someone else buys them.
-    await system(); await db.query("update public.package_contacts set reserved_at = now() - interval '2 hours' where item_id is not null");
-    await as(P); expect(await free()).toBe(101); await db.query(pay, [3000]);
+    await system(); await db.query("update public.order_items set held_at = now() - interval '2 hours'");
+    await as(P); expect(await free()).toBe(101); const second = await value(pay, [3000]);
     await as(A); await refused("select public.start_payment($1, 'test')", [order], /Only 41/);
-    // The first buyer's payment lands anyway: they get what's left, and the rest as soon as there is more.
+    // The first buyer's payment lands anyway, so the second gets what's left, and the rest as soon as there is more.
     expect(await report(late, "success", 300_000)).toBe("Paid");
-    const item = await (async () => { await system(); return value("select id from public.order_items where order_id = $1", [order]); })();
-    await as(A); expect(await value("select ready from public.contact_access")).toBe(41);
-    await refused("select public.copy_contacts($1)", [item], /still being completed/);
+    await as(A); expect(await value("select ready from public.contact_access")).toBe(60); expect(await free()).toBe(0);
+    await system(); await db.query("update public.order_items set status = 'Confirmed' where order_id = $1", [second]);
+    await as(P); expect(await value("select ready from public.contact_access")).toBe(41);
+    const unready = await value("select id from public.order_items where order_id = $1", [second]); await refused("select public.copy_contacts($1)", [unready], /still being completed/);
     await as(ADMIN); await db.query("select public.admin_add_contacts($1, $2)", [pool, Array.from({ length: 30 }, (_, i) => `0805${String(i).padStart(7, "0")}`)]);
-    await as(A); expect(await value("select ready from public.contact_access")).toBe(60); expect(await free()).toBe(11);
+    await as(P); expect(await value("select ready from public.contact_access")).toBe(60); expect(await free()).toBe(11);
     await system(); expect(await value("select count(*)::int from (select phone from public.package_contacts where item_id is not null group by phone having count(*) > 1) x")).toBe(0);
+  });
+
+  it("sells the number of contacts an admin typed, and completes paid lists as numbers are loaded", async () => {
+    const save = "select public.admin_save_contact_package($1, $2)", p = { city: "Jos", interest: "Typed", rateFile: 50, rateLink: 80, minOrder: 10, active: true };
+    await as(ADMIN); await refused(save, [null, { ...p, available: -1 }], /between 0 and/);
+    const pool = await value(save, [null, { ...p, available: 500 }]), left = async () => (await rows("select available, loaded from public.contact_stock() where package_id = $1", [pool]))[0];
+    const load = (from: number, n: number) => db.query("select public.admin_add_contacts($1, $2)", [pool, Array.from({ length: n }, (_, i) => `0806${String(from + i).padStart(7, "0")}`)]);
+    await load(0, 20); expect(await left()).toEqual({ available: 500, loaded: 20 });
+    await as(A); await refused(add, [contacts(pool, 501), brief], /no longer available/); await db.query(add, [contacts(pool, 100), brief]); const order = await value(pay, [5000]); expect(await left()).toEqual({ available: 400, loaded: 20 });
+    expect(await report(await start(order), "success", 500_000)).toBe("Paid"); await as(A); expect(await value("select ready from public.contact_access")).toBe(20);
+    const item = await value("select id from public.order_items where order_id = $1", [order]); await refused("select public.copy_contacts($1)", [item], /still being completed/);
+    await as(ADMIN); await load(20, 90); expect(await left()).toEqual({ available: 400, loaded: 10 }); // Buyers first.
+    await db.query(save, [pool, { ...p, minOrder: 5 }]); expect(await left()).toEqual({ available: 400, loaded: 10 }); await db.query(save, [pool, { ...p, available: 10 }]); expect(await left()).toEqual({ available: 10, loaded: 10 });
+    await db.query("select public.admin_remove_contact($1)", ["08060000105"]); expect(await left()).toEqual({ available: 9, loaded: 9 }); await load(200, 30); expect(await left()).toEqual({ available: 39, loaded: 39 });
+    await db.query("select public.admin_clear_contacts($1)", [pool]); expect(await left()).toEqual({ available: 0, loaded: 0 });
+    await as(A); expect(await value("select public.copy_contacts($1)", [item])).toHaveLength(100);
+  });
+
+  it("charges an influencer's own photo and video rates, or the usual extra when not set", async () => {
+    const save = "select public.admin_save_partner($1, $2)", p = { role: "influencer", name: "Own Rates", city: "Lagos", niche: "Tech", contacts: 900, views: 400, base: 1000 };
+    await as(ADMIN); const id = await value(save, [null, { ...p, photoRate: 1700, videoRate: 2600 }]); await refused(save, [id, { ...p, photoRate: 5, videoRate: 2600 }], /at least ₦100/);
+    await as(A); for (const format of ["link", "photo", "video"]) await db.query(add, [{ kind: "shoutout", partnerId: id, format }, brief]); await db.query(pay, [5300]);
+    await system(); await db.query("update public.settings set photo_extra = 700"); await as(ADMIN); await db.query(save, [id, p]);
+    await as(A); await db.query(add, [{ kind: "shoutout", partnerId: id, format: "photo" }, brief]); await db.query(pay, [1700]);
   });
 
   it("lets a buyer copy paid contacts once, then only with permission", async () => {

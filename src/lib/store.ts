@@ -36,7 +36,7 @@ const ms = (value: string) => Date.parse(value);
 const loaders = {
   partners: async () => ({
     partners: (await all("partners", "*", ["created_at", "name", "id"])).map((p) => ({
-      id: p.id, ownerId: p.owner_id, role: p.role, name: p.name, city: p.city, niche: p.niche, contacts: p.contacts, views: p.views, base: p.base,
+      id: p.id, ownerId: p.owner_id, role: p.role, name: p.name, city: p.city, niche: p.niche, contacts: p.contacts, views: p.views, base: p.base, photoRate: p.photo_rate, videoRate: p.video_rate,
       rates: { "45": p.rate45, "60": p.rate60, "120": p.rate120 }, portfolio: p.portfolio, house: p.house, demo: p.demo, tier: p.tier, rating: p.rating, photo: p.photo, status: p.status, createdAt: ms(p.created_at),
     })),
   }),
@@ -70,8 +70,8 @@ const loaders = {
   contact_packages: async () => {
     const [rows, { data: stock, error }] = await Promise.all([all("contact_packages", "*", ["city", "interest"]), supabase.rpc("contact_stock")]);
     if (error) throw error;
-    const available = new Map((stock as { package_id: string; available: number }[]).map((x) => [x.package_id, x.available]));
-    return { contactPackages: rows.map((p) => ({ id: p.id, city: p.city, interest: p.interest, rateFile: p.rate_file, rateLink: p.rate_link, minOrder: p.min_order, active: p.active, available: available.get(p.id) ?? 0 })) };
+    const left = new Map((stock as { package_id: string; available: number; loaded: number }[]).map((x) => [x.package_id, x]));
+    return { contactPackages: rows.map((p) => ({ id: p.id, city: p.city, interest: p.interest, rateFile: p.rate_file, rateLink: p.rate_link, minOrder: p.min_order, active: p.active, available: left.get(p.id)?.available ?? 0, loaded: left.get(p.id)?.loaded ?? 0 })) };
   },
   contact_access: async () => ({
     contactAccess: (await all("contact_access", "*", ["item_id"])).map((a) => ({

@@ -5,7 +5,7 @@ import { PageHead, pageTitle, Segmented, SelectField } from "@/components/ui";
 import { FORMATS, type FormatId } from "@/lib/catalog";
 import { listInfluencers } from "@/lib/domain";
 import { useStore } from "@/lib/store";
-import { money, oneOf } from "@/lib/format";
+import { oneOf } from "@/lib/format";
 
 interface Search { format?: FormatId; city?: string; niche?: string }
 export const Route = createFileRoute("/whatsapp-ads")({
@@ -21,7 +21,6 @@ export const Route = createFileRoute("/whatsapp-ads")({
 function WhatsAppAds() {
   const { format = "photo", city = "All", niche = "All" } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const settings = useStore((s) => s.settings);
   const all = useStore(listInfluencers);
   const list = all.filter((p) => (city === "All" || p.city === city) && (niche === "All" || p.niche === niche));
   const set = (patch: Search) => void navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true, resetScroll: false });
@@ -32,7 +31,7 @@ function WhatsAppAds() {
       <div className="card">
         <h3>Select an ad format</h3>
         <Segmented label="Ad format" options={FORMATS} value={format} onChange={(id) => set({ format: id })} />
-        <p className="meta">One 24-hour Status placement. Photos add {money(settings.photoExtra)}; videos add {money(settings.videoExtra)} to the link-only price.</p>
+        <p className="meta">One 24-hour Status placement. Prices below are each influencer’s rate for the format you choose.</p>
       </div>
       <div className="toolbar">
         <SelectField label="Location" options={choices([...all.map((p) => p.city), ...(city === "All" ? [] : [city])])} value={city} onChange={(v) => set({ city: v === "All" ? undefined : v })} />
@@ -44,7 +43,7 @@ function WhatsAppAds() {
       ) : (
         <div className="card empty">
           <h3>No matching WhatsApp Influencers</h3>
-          <p>Try a different city or niche.</p>
+          <p>Try a different location or niche.</p>
           <div className="actions centered"><button className="button outline" onClick={() => set({ city: undefined, niche: undefined })}>Reset filters</button></div>
         </div>
       )}</Loaded>

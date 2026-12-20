@@ -11,6 +11,18 @@ export const StatusSelect = <T extends string>({ label, options, value, onChange
 export function Field({ label, ...input }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return <label className="field">{label}<input {...input} /></label>;
 }
+/** A value saved before the list existed stays selectable, so saving a form never changes it by accident. */
+export function Choice({ label, name, options, value }: { label: string; name: string; options: readonly string[]; value?: string }) {
+  return (
+    <label className="field">{label}
+      <select name={name} required defaultValue={value ?? ""}>
+        <option value="" disabled>Select {label.toLowerCase()}</option>
+        {value && !options.includes(value) && <option>{value}</option>}
+        {options.map((o) => <option key={o}>{o}</option>)}
+      </select>
+    </label>
+  );
+}
 /** Reads a submitted form by field name. */
 export function values(form: HTMLFormElement) {
   const data = new FormData(form);

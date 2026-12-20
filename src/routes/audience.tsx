@@ -46,13 +46,14 @@ function Builder() {
         <div className="fields">
           <SelectField label="Target location" options={cities} value={city} onChange={setCity} />
           <SelectField label="Audience interest" options={here.map((x) => x.interest)} value={p.interest} onChange={setInterest} />
-          <div className="summaryrow"><span>Available now</span><strong className="price">{count(p.available)}</strong></div>
+          <div className="summaryrow"><span>Available</span><strong className="price">{count(p.available)}</strong></div>
           <label className="field">How many do you want?
             <input type="number" inputMode="numeric" min={least} max={p.available} step={1} value={typed === "" ? least : typed} disabled={soldOut} onChange={(e) => setTyped(e.target.value)} aria-describedby="volume-help" />
           </label>
           <p id="volume-help" className={problem ? "warn" : "meta"} role={problem ? "status" : undefined}>{problem ?? (least === p.available ? `Only ${count(least)} left, so that’s the whole order.` : `From ${count(least)} to ${count(p.available)}.`)}</p>
         </div>
-        <div className="info gap">Once you’ve paid, you can copy your contacts once. To copy them again, you’ll need our team’s permission.</div>
+        {!problem && wanted > p.loaded && <div className="info gap">{p.loaded ? `${count(p.loaded)} of these are ready now. Our team adds the rest after you pay.` : "Our team prepares this list after you pay."} You can copy your list as soon as it’s complete.</div>}
+        <div className="info gap">Once your list is ready, you can copy your contacts once. To copy them again, you’ll need our team’s permission.</div>
       </div>
       <div className="card">
         <h3>Order summary</h3>

@@ -61,9 +61,11 @@ Ending a campaign refunds what wasn't spent. Reposters never see a prospect's na
 
 ## Contact packages
 
-Admins create a package (location, interest, prices, smallest order) and load its numbers. "Available" is the count of unsold
-numbers, and each one is sold once per package. Unpaid orders hold theirs for an hour. A buyer can copy a paid list once;
-another copy needs an admin's approval. Only load numbers of people who agreed to be contacted.
+Admins create a package (location, interest, prices, smallest order, how many are available) and load its numbers. Buyers see the
+typed figure less what's been sold or is held by an unpaid order, which holds its share for an hour. It can be more than the numbers
+loaded: a paid order then waits, oldest first, until an admin adds the rest. Loading more numbers than the figure raises it. Each
+number is sold once per package. A buyer can copy a complete list once; another copy needs an admin's approval. Only load numbers
+of people who agreed to be contacted.
 
 ## WhatsAppers
 

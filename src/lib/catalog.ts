@@ -1,7 +1,11 @@
 export const BRAND = { first: "WhatsApp", second: "OnFire", full: "WhatsAppOnFire" };
 
-export const CITIES = ["Lagos", "Abuja", "Port Harcourt", "Kano", "Other"] as const;
-export const INFLUENCER_NICHES = ["Fashion & lifestyle", "Business & tech", "Food & lifestyle"] as const;
+export const NICHES = [
+  "Agriculture", "Art & design", "Automobiles", "Beauty & lifestyle", "Business & tech", "Comedy & entertainment", "Education & careers", "Events & weddings",
+  "Faith & inspiration", "Fashion & lifestyle", "Fashion & retail", "Finance & investment", "Food & lifestyle", "Food & wellness", "Gaming", "Health & fitness", "Jobs & opportunities",
+  "Logistics & delivery", "Music & nightlife", "News & politics", "Parenting & family", "Phones & gadgets", "Real estate", "Relationships", "Sports", "Students & campus",
+  "Tech & product demos", "Travel & hospitality", "General audience",
+] as const;
 
 export const FORMATS = [
   { id: "link", label: "Link only" },
@@ -22,7 +26,6 @@ export const LEAD_TYPES = [
   { id: "link", label: "Numbers with valid link" },
 ] as const;
 export type LeadTypeId = (typeof LEAD_TYPES)[number]["id"];
-export const LEAD_CITIES = ["Lagos", "Abuja", "Port Harcourt", "Kano", "Nationwide"] as const;
 export const LEAD_INTERESTS = [
   "Fashion & beauty",
   "Food & wellness",
@@ -46,3 +49,5 @@ export const STATES = [
   "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto",
   "Taraba", "Yobe", "Zamfara",
 ];
+/** Contact packages can also cover the whole country. */
+export const LEAD_LOCATIONS = ["Nationwide", ...STATES];

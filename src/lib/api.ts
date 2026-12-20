@@ -73,7 +73,7 @@ export const findNicks = (start: string) => call<string[]>("find_nicks", { p_sta
 export const seeMentions = (room: RoomId) => call("see_mentions", { p_room: room }, ["mentions"]);
 export const reportMessage = (message: string) => call("report_message", { p_message: message }, ["reports"]);
 
-export type PartnerInput = ApplicationInput & { tier: string };
+export type PartnerInput = ApplicationInput & { tier: string; photoRate: number; videoRate: number };
 /** Every admin change is also written to the activity log by the database. */
 const adminCall = <T = void>(fn: string, args: Record<string, unknown>, changes: Table[]) => call<T>(fn, args, [...changes, "admin_log"]);
 export const admin = {
@@ -111,7 +111,7 @@ export const admin = {
   decideRepost: (id: string, status: Repost["status"], note: string) => adminCall("admin_decide_repost", { p_repost: id, p_status: status, p_note: note }, ["reposts", "repost_campaigns"]),
   decideBonuses: (prospects: string[], approve: boolean) => adminCall("admin_decide_bonuses", { p_prospects: prospects, p_approve: approve }, ["prospects", "reposts"]),
 
-  saveContactPackage: (id: string | null, p: Omit<ContactPackage, "id" | "available">) => adminCall<string>("admin_save_contact_package", { p_id: id, p }, ["contact_packages"]),
+  saveContactPackage: (id: string | null, p: Omit<ContactPackage, "id" | "available" | "loaded"> & { available: number | null }) => adminCall<string>("admin_save_contact_package", { p_id: id, p }, ["contact_packages"]),
   deleteContactPackage: (id: string) => adminCall("admin_delete_contact_package", { p_id: id }, ["contact_packages"]),
   addContacts: (id: string, numbers: string[]) => adminCall<{ added: number; repeated: number; invalid: number }>("admin_add_contacts", { p_package: id, p_numbers: numbers }, ["contact_packages", "contact_access"]),
   clearContacts: (id: string) => adminCall("admin_clear_contacts", { p_package: id }, ["contact_packages"]),

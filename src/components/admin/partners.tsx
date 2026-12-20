@@ -2,12 +2,12 @@ import { useState, type FormEvent } from "react";
 import { Avatar, DataTable, Modal, Row, SafeLink } from "@/components/ui";
 import { useUi } from "@/components/ui-provider";
 import { admin } from "@/lib/api";
-import { CITIES, INFLUENCER_NICHES } from "@/lib/catalog";
-import { APPLICATION_STATUSES, type Partner, type Role } from "@/lib/domain";
+import { NICHES, STATES } from "@/lib/catalog";
+import { adRate, APPLICATION_STATUSES, type Partner, type Role } from "@/lib/domain";
 import { count, date, money } from "@/lib/format";
 import { uploadPhoto, removePhoto } from "@/lib/images";
 import { useStore } from "@/lib/store";
-import { Field, Panel, StatusSelect, values } from "./shared";
+import { Choice, Field, Panel, StatusSelect, values } from "./shared";
 
 export function Partners({ role }: { role: Role }) {
   const { run } = useUi();
@@ -15,6 +15,7 @@ export function Partners({ role }: { role: Role }) {
   // Waiting applications first.
   const rows = useStore((s) => s.partners.filter((p) => p.role === role).sort((a, b) => Number(b.status === "Pending review") - Number(a.status === "Pending review") || b.createdAt - a.createdAt));
   const accounts = useStore((s) => s.accounts);
+  const settings = useStore((s) => s.settings);
   const [openId, setOpenId] = useState<string | null>(null);
   const [form, setForm] = useState<Partner | "new" | null>(null);
   const open = rows.find((a) => a.id === openId);
@@ -35,7 +36,7 @@ export function Partners({ role }: { role: Role }) {
           <Row label="Location">{open.city}</Row>
           <Row label="Niche">{open.niche}</Row>
           {role === "influencer" ? (
-            <><Row label="Contact base">{count(open.contacts)}</Row><Row label="Average views">{count(open.views)}</Row><Row label="Link-only rate">{money(open.base)}</Row></>
+            <><Row label="Contact base">{count(open.contacts)}</Row><Row label="Average views">{count(open.views)}</Row><Row label="Link only">{money(open.base)}</Row><Row label="Link + Photo">{money(adRate(open, "photo", settings))}</Row><Row label="Link + Video">{money(adRate(open, "video", settings))}</Row></>
           ) : (
             <><Row label="Tier">{open.tier}</Row><Row label="30–45 seconds">{money(open.rates["45"])}</Row><Row label="1 minute">{money(open.rates["60"])}</Row><Row label="2 minutes">{money(open.rates["120"])}</Row></>
           )}
@@ -54,6 +55,7 @@ export function Partners({ role }: { role: Role }) {
 function PartnerForm({ role, partner: p, onClose }: { role: Role; partner: Partner | null; onClose: () => void }) {
   const { run, busy } = useUi();
   const influencer = role === "influencer";
+  const settings = useStore((s) => s.settings);
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const v = values(e.currentTarget);
@@ -61,7 +63,7 @@ function PartnerForm({ role, partner: p, onClose }: { role: Role; partner: Partn
     const ok = await run(async () => {
       const id = await admin.savePartner(p?.id ?? null, {
       role, name: v.text("name"), city: v.text("city"), niche: v.text("niche"), tier: v.text("tier"), portfolio: v.text("portfolio"),
-      contacts: v.number("contacts"), views: v.number("views"), base: v.number("base"), rates: { "45": v.number("r45"), "60": v.number("r60"), "120": v.number("r120") },
+      contacts: v.number("contacts"), views: v.number("views"), base: v.number("base"), photoRate: v.number("photoRate"), videoRate: v.number("videoRate"), rates: { "45": v.number("r45"), "60": v.number("r60"), "120": v.number("r120") },
       });
       const dropped = v.checked("removePhoto");
       if (file) await admin.setPartnerPhoto(id, await uploadPhoto(id, file));
@@ -79,12 +81,10 @@ function PartnerForm({ role, partner: p, onClose }: { role: Role; partner: Partn
         <Field label="Display name" name="name" required maxLength={40} defaultValue={p?.name} />
         <label className="field">Profile photo (optional)<input name="photo" type="file" accept="image/*" /></label>
         {p?.photo && <label className="check"><input type="checkbox" name="removePhoto" /> Remove the current photo</label>}
-        <Field label="Location" name="city" required maxLength={40} list="cities" defaultValue={p?.city} />
-        <datalist id="cities">{CITIES.map((c) => <option key={c} value={c} />)}</datalist>
-        <Field label="Niche" name="niche" required maxLength={40} list="niches" defaultValue={p?.niche} />
-        <datalist id="niches">{INFLUENCER_NICHES.map((c) => <option key={c} value={c} />)}</datalist>
+        <Choice label="Location" name="city" options={STATES} value={p?.city} />
+        <Choice label="Niche" name="niche" options={NICHES} value={p?.niche} />
         {influencer ? (
-          <>{amount("Contact base size", "contacts", p?.contacts, 1)}{amount("Average status views", "views", p?.views, 1)}{amount("Link-only rate (₦)", "base", p?.base)}</>
+          <>{amount("Contact base size", "contacts", p?.contacts, 1)}{amount("Average status views", "views", p?.views, 1)}{amount("Link only rate (₦)", "base", p?.base)}{amount("Link + Photo rate (₦)", "photoRate", p ? adRate(p, "photo", settings) : undefined)}{amount("Link + Video rate (₦)", "videoRate", p ? adRate(p, "video", settings) : undefined)}</>
         ) : (
           <><Field label="Tier" name="tier" maxLength={30} defaultValue={p?.tier ?? "New"} />{amount("30–45 sec video rate (₦)", "r45", p?.rates["45"])}{amount("1 minute video rate (₦)", "r60", p?.rates["60"])}{amount("2 minute video rate (₦)", "r120", p?.rates["120"])}</>
         )}

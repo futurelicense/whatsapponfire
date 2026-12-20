@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { RequireAccount } from "@/components/RequireAccount";
 import { PageHead, pageTitle, Segmented, SelectField } from "@/components/ui";
 import { useUi } from "@/components/ui-provider";
-import { CITIES, INFLUENCER_NICHES } from "@/lib/catalog";
+import { NICHES, STATES } from "@/lib/catalog";
 import { applyAsPartner } from "@/lib/api";
 import type { Role } from "@/lib/domain";
 import { oneOf } from "@/lib/format";
@@ -15,7 +15,7 @@ export const Route = createFileRoute("/apply")({
   component: Apply,
 });
 
-const blank = { name: "", city: "Lagos", influencerNiche: INFLUENCER_NICHES[0] as string, creatorNiche: "", contacts: "", views: "", base: "", r45: "", r60: "", r120: "", portfolio: "" };
+const blank = { name: "", city: "Lagos", influencerNiche: NICHES[0] as string, creatorNiche: NICHES[0] as string, contacts: "", views: "", base: "", r45: "", r60: "", r120: "", portfolio: "" };
 
 function Apply() {
   const { role = "influencer" } = Route.useSearch();
@@ -55,17 +55,17 @@ function ApplicationForm({ role }: { role: Role }) {
         <h3>Profile details</h3>
         <Segmented label="Partner track" options={ROLES} value={role} onChange={(id) => void navigate({ search: { role: id }, replace: true, resetScroll: false })} />
         <label className="field">Display name<input required maxLength={40} placeholder="e.g. Demo Studio" {...text("name")} /></label>
-        <SelectField label="Location" options={CITIES} value={f.city} onChange={(city) => setF({ ...f, city })} />
+        <SelectField label="Location" options={STATES} value={f.city} onChange={(city) => setF({ ...f, city })} />
         {influencer ? (
           <>
-            <SelectField label="Audience niche" options={INFLUENCER_NICHES} value={f.influencerNiche} onChange={(influencerNiche) => setF({ ...f, influencerNiche })} />
+            <SelectField label="Audience niche" options={NICHES} value={f.influencerNiche} onChange={(influencerNiche) => setF({ ...f, influencerNiche })} />
             {amount("Contact base size", "contacts", "2000", 1)}
             {amount("Average status views", "views", "800", 1)}
             {amount("Link-only rate (₦)", "base", "1500")}
           </>
         ) : (
           <>
-            <label className="field">Specialty<input required maxLength={40} placeholder="e.g. Tech, fashion, food" {...text("creatorNiche")} /></label>
+            <SelectField label="Specialty" options={NICHES} value={f.creatorNiche} onChange={(creatorNiche) => setF({ ...f, creatorNiche })} />
             <label className="field">Portfolio URL (optional)<input type="url" placeholder="https://example.com" {...text("portfolio")} /></label>
             {amount("30–45 sec video rate (₦)", "r45", "10000")}
             {amount("1 minute video rate (₦)", "r60", "15000")}

@@ -109,7 +109,7 @@ export function SettingsForm() {
     <Panel title="Prices and settings" sub="Changes apply to new orders. Existing orders keep the price and commission they were booked at.">
       <form key={JSON.stringify(s)} className="fields gap" onSubmit={save}>
         <div className="formrow">{number("Influencer commission (%)", "influencer", s.influencerCommission, 0, 100)}{number("UGC commission (%)", "ugc", s.ugcCommission, 0, 100)}</div>
-        <div className="formrow">{number("WhatsApp Ads photo extra (₦)", "photo", s.photoExtra)}{number("WhatsApp Ads video extra (₦)", "video", s.videoExtra)}</div>
+        <div className="formrow">{number("Default photo extra (₦)", "photo", s.photoExtra)}{number("Default video extra (₦)", "video", s.videoExtra)}</div>
         <div className="formrow">{number("Usual price per contact, numbers (₦)", "file", s.leadFileRate, 2)}{number("Usual price per contact, with link (₦)", "link", s.leadLinkRate, 2)}</div>
         <div className="formrow">{number("Repost commission (%)", "repostCommission", s.repostCommission, 0, 100)}{number("Lowest repost fee (₦)", "repostFee", s.repostMinFee, 1)}</div>
         <div className="formrow">{number("Lowest sign-up bonus (₦)", "repostBonus", s.repostMinBonus)}{number("Smallest WhatsAppers withdrawal (₦)", "affiliateMin", s.affiliateMinWithdrawal, 1)}</div>

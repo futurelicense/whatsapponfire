@@ -16,6 +16,8 @@ export type ItemKind = "shoutout" | "ugc" | "leads" | "fire" | "repost";
 export interface Account { id: string; name: string; email: string; mobile: string; state: string; nick: string; photo: string | null; role: "member" | "admin"; suspended: boolean }
 export interface Partner {
   id: string; ownerId: string | null; role: Role; name: string; city: string; niche: string; contacts: number; views: number; base: number;
+  /** Null: the link-only price plus the extra in Settings. */
+  photoRate: number | null; videoRate: number | null;
   rates: Record<DurationId, number>; portfolio: string; house: boolean; demo: boolean; tier: string; rating: string | null; photo: string | null; status: ApplicationStatus; createdAt: number;
 }
 export interface Brief { brand: string; objective: string; link: string; asset: string; file?: string; fileName?: string; phone?: string }
@@ -37,8 +39,8 @@ export interface Payment { reference: string; orderId: string; userId: string | 
 export interface Refund { id: string; payment: string; itemId: string | null; userId: string | null; amount: number; status: "Processing" | "Needs attention" | "Failed" | "Refunded"; note: string; createdAt: number }
 export interface BankAccount { userId: string; bankCode: string; bankName: string; accountNumber: string; accountName: string }
 export interface Package { id: string; name: string; price: number; description: string; items: string[]; recommended: boolean; active: boolean; position: number }
-/** Numbers for sale. `available` counts real, unsold numbers. */
-export interface ContactPackage { id: string; city: string; interest: string; rateFile: number; rateLink: number; minOrder: number; active: boolean; available: number }
+/** `available` is what an admin put on sale, less what's been taken. `loaded` counts unsold numbers ready to hand over, which can be fewer. */
+export interface ContactPackage { id: string; city: string; interest: string; rateFile: number; rateLink: number; minOrder: number; active: boolean; available: number; loaded: number }
 /** A paid order for contacts: how many are ready, and whether the buyer may copy them. */
 export interface ContactAccess { itemId: string; ready: number; copiesLeft: number; copiesMade: number; lastCopiedAt: number | null; requestedAt: number | null; requestNote: string; declined: boolean }
 export interface LogEntry { id: number; actor: string; action: string; target: string; createdAt: number }
@@ -143,7 +145,8 @@ export const listInfluencers = (s: AppState) => listed(s, "influencer");
 export const listCreators = (s: AppState) => listed(s, "creator");
 export const applications = (s: AppState) => s.partners.filter((p) => p.ownerId !== null);
 
-export const formatExtra = (s: Settings, format: FormatId) => (format === "photo" ? s.photoExtra : format === "video" ? s.videoExtra : 0);
+export const adRate = (p: Pick<Partner, "base" | "photoRate" | "videoRate">, format: FormatId, s: Settings) =>
+  format === "photo" ? p.photoRate ?? p.base + s.photoExtra : format === "video" ? p.videoRate ?? p.base + s.videoExtra : p.base;
 /** The smallest order, or whatever is left when that's less. */
 export const contactMin = (p: ContactPackage) => Math.min(p.minOrder, p.available);
 export const contactRate = (p: ContactPackage, type: LeadTypeId) => (type === "file" ? p.rateFile : p.rateLink);
@@ -155,7 +158,7 @@ export const activePackages = (s: AppState) => s.packages.filter((p) => p.active
 export function quote(s: AppState, sel: Selection): Quote | null {
   if (sel.kind === "shoutout") {
     const p = listInfluencers(s).find((x) => x.id === sel.partnerId), f = FORMATS.find((x) => x.id === sel.format);
-    return p && f ? { title: `${p.name} · WhatsApp Ad`, detail: `${f.label} · 24-hour Status · ${p.city}`, price: p.base + formatExtra(s.settings, f.id) } : null;
+    return p && f ? { title: `${p.name} · WhatsApp Ad`, detail: `${f.label} · 24-hour Status · ${p.city}`, price: adRate(p, f.id, s.settings) } : null;
   }
   if (sel.kind === "ugc") {
     const c = listCreators(s).find((x) => x.id === sel.partnerId), d = DURATIONS.find((x) => x.id === sel.duration);

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Play } from "lucide-react";
 import { DURATIONS, FORMATS, type DurationId, type FormatId } from "@/lib/catalog";
-import { currentAccount, formatExtra, type Partner } from "@/lib/domain";
+import { adRate, currentAccount, type Partner } from "@/lib/domain";
 import { count, initials, money } from "@/lib/format";
 import { photoUrl } from "@/lib/images";
 import { useStore } from "@/lib/store";
@@ -17,7 +17,7 @@ function BookButton({ ownerId, label, onBook }: { ownerId: string | null; label:
 
 export function InfluencerCard({ p, format }: { p: Partner; format?: FormatId }) {
   const { book } = useUi();
-  const extra = useStore((s) => formatExtra(s.settings, format ?? "link"));
+  const price = useStore((s) => adRate(p, format ?? "link", s.settings));
   const f = FORMATS.find((x) => x.id === format) ?? FORMATS[0];
   return (
     <article className="card partnercard">
@@ -32,7 +32,7 @@ export function InfluencerCard({ p, format }: { p: Partner; format?: FormatId })
       </div>
       <div className="cardfoot">
         <span className="meta">{f.label}</span>
-        <div className="price">{money(p.base + extra)}</div>
+        <div className="price">{money(price)}</div>
         {format
           ? <BookButton ownerId={p.ownerId} label="Book WhatsApp Ad" onBook={() => book({ kind: "shoutout", partnerId: p.id, format })} />
           : <Link className="button outline wide" to="/whatsapp-ads">Explore options</Link>}
