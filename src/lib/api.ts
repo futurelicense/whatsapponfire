@@ -63,8 +63,9 @@ export const setMyPhoto = (path: string | null) => call("set_my_photo", { p_path
 export const joinQuest = (quest: string) => call("join_quest", { p_quest: quest }, ["quests", "quest_entries", "whatsappers"]);
 export const leaveQuest = (entry: string) => call("leave_quest", { p_entry: entry }, ["quests", "quest_entries"]);
 export const trackQuest = (code: string, visitor: string) => call<"closed" | "own" | "clicked">("track_quest", { p_code: code, p_visitor: visitor }, []);
+/** Returns the page where they finish, or "". */
 export const questSignUp = (code: string, visitor: string, c: { name: string; phone: string; request: string; time: string | null; consent: boolean }) =>
-  call("quest_sign_up", { p_code: code, p_visitor: visitor, p_name: c.name, p_phone: c.phone, p_request: c.request, p_time: c.time, p_consent: c.consent }, []);
+  call<string>("quest_sign_up", { p_code: code, p_visitor: visitor, p_name: c.name, p_phone: c.phone, p_request: c.request, p_time: c.time, p_consent: c.consent }, []);
 
 export const setNick = (nick: string) => call("set_nick", { p_nick: nick }, ["profiles"]);
 export const postMessage = (room: RoomId, text: string) => call("post_message", { p_room: room, p_body: text }, ["messages"]);

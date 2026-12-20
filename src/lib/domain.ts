@@ -73,11 +73,13 @@ export interface Referral { id: string; referrerId: string | null; roundId: stri
 /** For admins only: who was referred, and anything that looks odd. */
 export interface ReferralDetail { referralId: string; userId: string | null; orderId: string | null; flag: string }
 /** Quests: a target an admin sets for a brand. WhatsAppers opt in and are paid for each result an admin confirms. */
-export type QuestKind = "orders" | "bookings" | "deals";
+export type QuestKind = "orders" | "signups" | "members" | "bookings" | "deals";
 export interface Quest {
   id: string; kind: QuestKind; title: string; brand: string; brief: string; offer: string; reward: number; target: number; bonus: number;
   /** Above 1, the target restarts every week, counted from the day each person joined. */
-  weeks: number; places: number; joined: number; endsAt: number; status: "Draft" | "Live" | "Ended"; createdAt: number;
+  weeks: number; places: number; joined: number; endsAt: number;
+  /** Where customers finish signing up or joining, if the brand has a page for it. */
+  link: string; status: "Draft" | "Live" | "Ended"; createdAt: number;
 }
 export interface QuestTime { id: string; questId: string; startsAt: number; capacity: number }
 export interface QuestEntry { id: string; questId: string; userId: string | null; code: string; clicks: number; joinedAt: number }
@@ -234,8 +236,14 @@ export function myWallet(s: AppState) {
 
 /* ---------- Quests ---------- */
 
-export const QUEST_KINDS: Record<QuestKind, { label: string; one: string; many: string }> = {
-  orders: { label: "Orders", one: "order", many: "orders" }, bookings: { label: "Bookings", one: "attended booking", many: "attended bookings" }, deals: { label: "Deals", one: "closed deal", many: "closed deals" },
+/** `books`: the customer picks a time. `cta` and `verb` go in the WhatsApper's post. */
+interface QuestWords { label: string; one: string; many: string; books: boolean; means: string; cta: string; verb: string; when: string; checking: string; confirm: string }
+export const QUEST_KINDS: Record<QuestKind, QuestWords> = {
+  orders: { label: "Orders", one: "order", many: "orders", books: false, means: "the customer buys from the brand", cta: "Order here", verb: "order", when: "Ordered", checking: "Orders being checked", confirm: "Pass each order to the brand, then confirm it once the customer has paid them." },
+  signups: { label: "Sign-ups", one: "sign-up", many: "sign-ups", books: false, means: "a new person registers with the brand", cta: "Sign up here", verb: "sign up", when: "Signed up", checking: "Sign-ups being checked", confirm: "Check each person with the brand, then confirm once they’ve registered." },
+  members: { label: "Members", one: "new member", many: "new members", books: false, means: "a new person joins the brand’s group, club or plan", cta: "Join here", verb: "join", when: "Joined", checking: "Members being checked", confirm: "Check each person with the brand, then confirm once they’ve joined." },
+  bookings: { label: "Bookings", one: "attended booking", many: "attended bookings", books: true, means: "the customer picks a time and attends", cta: "Book a time here", verb: "book", when: "Booked for", checking: "Booked or being checked", confirm: "Pass each booking to the brand, then confirm it once the customer has attended." },
+  deals: { label: "Deals", one: "closed deal", many: "closed deals", books: true, means: "an inspection or meeting that ends in a sale or rental", cta: "Book a time here", verb: "book", when: "Booked for", checking: "Booked or being checked", confirm: "Pass each booking to the brand. Mark who attended, then confirm when the deal closes." },
 };
 export const questOpen = (q: Quest) => q.status === "Live" && q.endsAt > Date.now();
 export const openQuests = (s: AppState) => s.quests.filter(questOpen);

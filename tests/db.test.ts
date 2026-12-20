@@ -56,6 +56,7 @@ describe.skipIf(!on)("database", () => {
     await db.query("select public.admin_add_contacts($1, $2)", [id, Array.from({ length: n }, (_, i) => `0803${String(i).padStart(7, "0")}`)]);
     return id;
   }
+  const sample = () => value("insert into public.partners (demo, house, role, name, city, niche, contacts, views, base, status) values (true, true, 'influencer', 'Sample', 'Lagos', 'Tech', 10, 5, 500, 'Approved') returning id");
   const contacts = (packageId: unknown, count: number, leadType = "file") => ({ kind: "leads", leadType, packageId, count });
 
   /** A books P's approved listing for ₦1,000 and pays. Returns the order item. */
@@ -282,8 +283,8 @@ describe.skipIf(!on)("database", () => {
   });
 
   it("protects live buyers from sample profiles", async () => {
-    await as(A);
-    await db.query(add, [{ kind: "shoutout", partnerId: await value("select id from public.partners where demo and role = 'influencer' limit 1"), format: "link" }, brief]);
+    const partnerId = await sample(); await as(A);
+    await db.query(add, [{ kind: "shoutout", partnerId, format: "link" }, brief]);
     const order = await value("select public.checkout('Biz', 'a@b.co', (select base from public.partners where id = (select (selection->>'partnerId')::uuid from public.cart_lines)))");
     await refused("select public.start_payment($1, 'live')", [order], /sample profile/);
     await as(ADMIN); await db.query("select public.admin_delete_order($1)", [order]);
@@ -486,7 +487,7 @@ describe.skipIf(!on)("database", () => {
   });
 
   it("only lets admins change photos", async () => {
-    const set = "select public.admin_set_partner_photo((select id from public.partners where demo limit 1), $1)";
+    const set = `select public.admin_set_partner_photo('${await sample()}', $1)`;
     const put = "insert into storage.objects (bucket_id, name) values ('avatars', 'x/y.jpg')";
     await as(A); await refused(put, [], /row-level security/); await refused(set, ["x/y.jpg"], /Only admins/);
     await as(ADMIN); await refused(set, ["x/y.jpg"], /didn’t upload/); await db.query(put); await db.query(set, ["x/y.jpg"]);
@@ -614,6 +615,18 @@ describe.skipIf(!on)("database", () => {
       await db.query(status, [id, "Live"]); await as(P); await db.query(takeUp, [id]);
       return { id, code: await value("select code from public.quest_entries where quest_id = $1", [id]), entry: await value("select id from public.quest_entries where quest_id = $1", [id]) };
     }
+
+    it("runs sign-up and member quests without booking times, and hands over the brand's link only after the details", async () => {
+      await as(ADMIN); await refused(save, [null, { ...base, kind: "signups", link: "javascript:1" }], /http/); await refused(save, [null, { ...base, kind: "followers" }], /Check the details/);
+      for (const [kind, link] of [["signups", "https://brand.test/join"], ["members", ""]]) {
+        const { id, code } = await quest({ kind, link, title: `Get ${kind}`, target: 1 });
+        await as(ADMIN); await refused("select public.admin_add_quest_times($1, $2, 1)", [id, [new Date(Date.now() + 864e5).toISOString()]], /doesn’t take bookings/);
+        await as(null); const offer = await value("select public.quest_offer($1)", [code]); expect(offer).toMatchObject({ kind, times: [] }); expect(offer).not.toHaveProperty("link");
+        expect(await value(signUp, [code, v(1), "Cy", "07010000001", "", null, true])).toBe(link); expect(await value("select public.quest_offer($1)", [code])).toBeNull();
+        await as(ADMIN); await db.query(decide, [[await value("select r.id from public.quest_results r join public.quest_entries e on e.id = r.entry_id where e.quest_id = $1", [id])], "Approved", ""]);
+      }
+      expect(await wallet()).toBe(2 * 1500);
+    });
 
     it("pays per confirmed order plus a bonus at the target, and keeps customers private", async () => {
       await as(A); await refused(save, [null, base], /Only admins/);

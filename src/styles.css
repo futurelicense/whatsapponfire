@@ -1547,3 +1547,4 @@ summary { cursor: pointer; font-weight: 650; }
 input[type="file"] { padding: 10px; }
 input[type="file"]::file-selector-button { font: inherit; margin-right: 12px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 9px; background: #28422a; color: var(--text); cursor: pointer; }
 .filelink { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow-wrap: anywhere; text-align: left; white-space: normal; }
+.questdone { display: grid; gap: 14px; justify-items: start; margin-top: 22px; }

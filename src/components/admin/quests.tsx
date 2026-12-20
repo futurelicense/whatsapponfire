@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { questGoal } from "@/components/quests";
-import { DataTable, Modal, Row, Segmented, StatusChip } from "@/components/ui";
+import { DataTable, Modal, Row, SafeLink, Segmented, StatusChip } from "@/components/ui";
 import { useUi } from "@/components/ui-provider";
 import { admin } from "@/lib/api";
 import { needsDecision, paidFor, QUEST_KINDS, questMost, questOpen, type Quest, type QuestKind, type QuestResult } from "@/lib/domain";
@@ -38,7 +38,7 @@ function Detail({ quest: q, results, back, edit }: { quest: Quest; results: Ques
   const s = useStore((x) => x);
   const [view, setView] = useState<"waiting" | "upcoming" | "decided">("waiting");
   const [moving, setMoving] = useState<QuestResult | null>(null);
-  const kind = QUEST_KINDS[q.kind], books = q.kind !== "orders", status = statusOf(q);
+  const kind = QUEST_KINDS[q.kind], books = kind.books, status = statusOf(q);
   const customers = new Map(s.questCustomers.map((c) => [c.resultId, c])), entries = new Map(s.questEntries.filter((e) => e.questId === q.id).map((e) => [e.id, e]));
   const times = s.questTimes.filter((t) => t.questId === q.id), taken = (id: string) => results.filter((r) => r.timeId === id && r.status !== "Rejected").length;
   const ahead = times.filter((t) => t.startsAt > Date.now());
@@ -64,6 +64,7 @@ function Detail({ quest: q, results, back, edit }: { quest: Quest; results: Ques
         <Row label="Pays">{money(q.reward)} for each {kind.one}{q.bonus ? `, ${money(q.bonus)} bonus at the target` : ""}</Row>
         <Row label="Places taken">{count(q.joined)} of {count(q.places)}</Row>
         <Row label="Most it can cost you">{money(questMost(q) * q.places)}</Row>
+        {q.link && <Row label="Customers finish at"><SafeLink url={q.link} /></Row>}
         <Row label="Paid into wallets so far">{money(results.reduce((a, r) => a + paidFor(r), 0))}</Row>
         {q.status === "Draft" && books && !ahead.length && <p className="info">Add times customers can book, then open the quest.</p>}
         <div className="rowactions gap">
@@ -73,10 +74,10 @@ function Detail({ quest: q, results, back, edit }: { quest: Quest; results: Ques
           {q.joined === 0 && <button className="button danger" disabled={busy} onClick={() => { if (window.confirm("Delete this quest?")) void run(() => admin.deleteQuest(q.id), "Quest deleted").then((ok) => ok && back()); }}>Delete</button>}
         </div>
       </Panel>
-      <Panel title="Customers" sub={q.kind === "orders" ? "Pass each order to the brand, then confirm it once the customer has paid them." : q.kind === "bookings" ? "Pass each booking to the brand, then confirm it once the customer has attended." : "Pass each booking to the brand. Mark who attended, then confirm when the deal closes."}
-        action={view === "waiting" && q.kind === "orders" && groups.waiting.filter((r) => !customers.get(r.id)?.flag).length > 1 && <button className="button primary small" disabled={busy} onClick={() => { const ids = groups.waiting.filter((r) => !customers.get(r.id)?.flag).map((r) => r.id); if (window.confirm(`Confirm ${ids.length} unflagged orders? This pays the WhatsAppers.`)) void run(() => admin.decideQuestResults(ids, "Approved"), "Orders confirmed"); }}>Confirm all unflagged</button>}>
+      <Panel title="Customers" sub={kind.confirm}
+        action={view === "waiting" && !books && groups.waiting.filter((r) => !customers.get(r.id)?.flag).length > 1 && <button className="button primary small" disabled={busy} onClick={() => { const ids = groups.waiting.filter((r) => !customers.get(r.id)?.flag).map((r) => r.id); if (window.confirm(`Confirm ${ids.length} unflagged ${kind.many}? This pays the WhatsAppers.`)) void run(() => admin.decideQuestResults(ids, "Approved"), `${kind.label} confirmed`); }}>Confirm all unflagged</button>}>
         <Segmented label="Customers to show" options={[{ id: "waiting", label: `To confirm (${groups.waiting.length})` }, ...(books ? [{ id: "upcoming" as const, label: `Upcoming (${groups.upcoming.length})` }] : []), { id: "decided", label: `Decided (${groups.decided.length})` }]} value={view} onChange={setView} />
-        <DataTable head={["Customer", books ? "Booked for" : "Asked for", "Brought by", "Watch out", "Status", "Action"]} empty="Nobody here." rows={shown.map((r) => {
+        <DataTable head={["Customer", books ? "Booked for" : "Details", "Brought by", "Watch out", "Status", "Action"]} empty="Nobody here." rows={shown.map((r) => {
           const c = customers.get(r.id), name = c?.name ?? "this customer";
           return { key: r.id, cells: [
             <><strong>{c?.name}</strong><br /><a className="green" href={contact(r)} target="_blank" rel="noopener noreferrer">+{c?.phone}</a></>,
@@ -87,7 +88,7 @@ function Detail({ quest: q, results, back, edit }: { quest: Quest; results: Ques
                 {view === "waiting" && q.kind === "deals" && r.status === "New" && <button className="button outline" disabled={busy} aria-label={`Mark ${name} as attended`} onClick={() => void run(() => admin.decideQuestResults([r.id], "Attended"), "Marked as attended")}>Attended</button>}
                 {view === "waiting" && <button className="button primary" disabled={busy} aria-label={`Confirm ${name}`} onClick={() => void run(() => admin.decideQuestResults([r.id], "Approved"), `Confirmed. ${money(r.reward)} added to their wallet`)}>{q.kind === "deals" ? "Deal closed" : "Confirm"}</button>}
                 {books && r.status === "New" && <button className="button outline" disabled={busy} aria-label={`Move ${name}`} onClick={() => setMoving(r)}>Move</button>}
-                <button className="button outline" disabled={busy} aria-label={`Don’t count ${name}`} onClick={() => reject(r)}>{q.kind === "orders" ? "Reject" : r.status === "Attended" ? "Didn’t close" : view === "waiting" ? "No-show" : "Cancel"}</button>
+                <button className="button outline" disabled={busy} aria-label={`Don’t count ${name}`} onClick={() => reject(r)}>{!books ? "Reject" : r.status === "Attended" ? "Didn’t close" : view === "waiting" ? "No-show" : "Cancel"}</button>
               </div>
             ),
           ] };
@@ -123,6 +124,7 @@ function Detail({ quest: q, results, back, edit }: { quest: Quest; results: Ques
   );
 }
 
+const links = (kind: QuestKind) => kind === "signups" || kind === "members";
 const blank = { kind: "orders" as QuestKind, title: "", brand: "", brief: "", offer: "", reward: 1000, target: 50, bonus: 10000, weeks: 1, places: 10 };
 function Editor({ quest, onClose, onMade }: { quest: Quest | null; onClose: () => void; onMade: (id: string) => void }) {
   const { run, busy } = useUi();
@@ -132,7 +134,7 @@ function Editor({ quest, onClose, onMade }: { quest: Quest | null; onClose: () =
     e.preventDefault();
     const v = values(e.currentTarget);
     let id = "";
-    if (await run(async () => { id = await admin.saveQuest(quest?.id ?? null, { kind: q.kind, title: v.text("title"), brand: v.text("brand"), brief: v.text("brief"), offer: v.text("offer"), reward: q.reward, target: q.target, bonus: q.bonus, weeks: q.weeks, places: q.places, endsAt: `${v.text("ends")}T23:59:59+01:00` }); }, quest ? "Quest saved" : "Draft saved")) onMade(id);
+    if (await run(async () => { id = await admin.saveQuest(quest?.id ?? null, { kind: q.kind, title: v.text("title"), brand: v.text("brand"), brief: v.text("brief"), offer: v.text("offer"), link: v.text("link"), reward: q.reward, target: q.target, bonus: q.bonus, weeks: q.weeks, places: q.places, endsAt: `${v.text("ends")}T23:59:59+01:00` }); }, quest ? "Quest saved" : "Draft saved")) onMade(id);
   }
   const most = questMost(q);
   return (
@@ -140,9 +142,10 @@ function Editor({ quest, onClose, onMade }: { quest: Quest | null; onClose: () =
       <h2>{quest ? "Edit quest" : "Create a quest"}</h2>
       {fixed && <p>People have joined, so the type, target and rewards are fixed.</p>}
       <form className="fields gap" onSubmit={save}>
-        <label className="field">What counts<select value={q.kind} disabled={fixed || quest?.status === "Live"} onChange={(e) => setQ({ ...q, kind: e.target.value as QuestKind })}><option value="orders">Orders: the customer buys from the brand</option><option value="bookings">Bookings: the customer picks a time and attends</option><option value="deals">Deals: an inspection or meeting that ends in a sale or rental</option></select></label>
+        <label className="field">What counts<select value={q.kind} disabled={fixed || quest?.status === "Live"} onChange={(e) => setQ({ ...q, kind: e.target.value as QuestKind })}>{(Object.keys(QUEST_KINDS) as QuestKind[]).map((k) => <option key={k} value={k}>{QUEST_KINDS[k].label}: {QUEST_KINDS[k].means}</option>)}</select></label>
         <div className="formrow"><Field label="Title" name="title" required minLength={3} maxLength={80} defaultValue={quest?.title} placeholder="Close 2 house rentals in Lekki" /><Field label="Brand" name="brand" required minLength={2} maxLength={60} defaultValue={quest?.brand} /></div>
         <label className="field">What customers see<textarea name="offer" rows={4} required minLength={10} maxLength={1500} defaultValue={quest?.offer} placeholder="What’s on offer, the price, and where." /></label>
+        {links(q.kind) && <label className="field">{q.kind === "signups" ? "Sign-up page (optional)" : "Group or joining link (optional)"}<input name="link" type="url" maxLength={500} defaultValue={quest?.link} placeholder="https://" /><span className="meta">Customers get this after leaving their name and number. If it’s blank, the brand contacts them.</span></label>}
         <label className="field">Instructions for WhatsAppers<textarea name="brief" rows={3} required minLength={10} maxLength={1500} defaultValue={quest?.brief} placeholder="Who to look for, and what they may and may not say." /></label>
         <div className="formrow"><Field label={`Reward for each ${QUEST_KINDS[q.kind].one} (₦)`} {...number("reward")} min={1} disabled={fixed} /><Field label={q.weeks > 1 ? "Target each week" : "Target"} {...number("target")} min={1} max={1000} disabled={fixed} /></div>
         <div className="formrow"><Field label="Bonus for reaching the target (₦)" {...number("bonus")} min={0} disabled={fixed} /><Field label="Weeks to repeat (1 = one target)" {...number("weeks")} min={1} max={12} disabled={fixed} /></div>

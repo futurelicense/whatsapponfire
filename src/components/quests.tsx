@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { CalendarClock, Handshake, ShoppingBag } from "lucide-react";
+import { CalendarClock, Handshake, ShoppingBag, UserPlus, Users } from "lucide-react";
 import { joinQuest } from "@/lib/api";
 import { currentAccount, QUEST_KINDS, questMost, type Quest } from "@/lib/domain";
 import { count, date, money } from "@/lib/format";
@@ -7,7 +7,7 @@ import { useStore } from "@/lib/store";
 import { Chip, Row } from "./ui";
 import { useUi } from "./ui-provider";
 
-const ICONS = { orders: ShoppingBag, bookings: CalendarClock, deals: Handshake };
+const ICONS = { orders: ShoppingBag, signups: UserPlus, members: Users, bookings: CalendarClock, deals: Handshake };
 /** "10 attended bookings a week for 4 weeks" */
 export const questGoal = (q: Pick<Quest, "kind" | "target" | "weeks">) => {
   const k = QUEST_KINDS[q.kind];

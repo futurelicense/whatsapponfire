@@ -10,7 +10,7 @@ import { count, date, dayTime, money } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/quests")({
-  head: () => ({ meta: [...pageTitle("Quests").meta, { name: "description", content: "Take a quest, bring a brand real orders, bookings or deals, and get paid for each one." }] }),
+  head: () => ({ meta: [...pageTitle("Quests").meta, { name: "description", content: "Take a quest, bring a brand real orders, sign-ups, members, bookings or deals, and get paid for each one." }] }),
   component: Page,
 });
 
@@ -21,7 +21,7 @@ function Page() {
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60_000); return () => clearInterval(t); }, []);
   return (
     <>
-      <PageHead tag="WhatsAppers quests" title="Pick a target. Get paid for results.">Help a brand win real orders, bookings or deals with your own link. You earn for each one, plus a bonus when you hit the target.</PageHead>
+      <PageHead tag="WhatsAppers quests" title="Pick a target. Get paid for results.">Help a brand win real orders, sign-ups, members, bookings or deals with your own link. You earn for each one, plus a bonus when you hit the target.</PageHead>
       <Loaded>
         {mine.length > 0 && (
           <div id="mine">
@@ -41,8 +41,8 @@ function Page() {
 }
 const STEPS = [
   ["Take a quest", "You get a link of your own for that quest."],
-  ["Share it", "Send it to people who’d want the offer. They order or pick a time on the page."],
-  ["We confirm", "Our team passes customers to the brand and checks the order, visit or deal really happened."],
+  ["Share it", "Send it to people who’d want the offer. They order, sign up, join or pick a time on the page."],
+  ["We confirm", "Our team passes customers to the brand and checks each result really happened."],
   ["You get paid", "Each confirmed result goes into your WhatsAppers wallet. Hitting the target adds the bonus."],
 ] as const;
 
@@ -51,14 +51,14 @@ function progress(r: QuestResult, kind: QuestKind) {
   if (r.status === "Approved") return "Approved";
   if (r.status === "Rejected") return "Didn’t count";
   if (r.status === "Attended") return "Attended, waiting to close";
-  return r.startsAt && r.startsAt > Date.now() ? "Booked" : kind === "orders" ? "Being checked" : "Checking attendance";
+  return r.startsAt && r.startsAt > Date.now() ? "Booked" : QUEST_KINDS[kind].books ? "Checking attendance" : "Being checked";
 }
 
 function Mine({ m: { quest: q, entry, results, week, done, open, full } }: { m: MyQuest }) {
   const { toast, run, busy } = useUi();
   const [listing, setListing] = useState(false);
   const link = `${location.origin}/q/${entry.code}`, kind = QUEST_KINDS[q.kind];
-  const post = `${q.title} – ${q.brand}\n\n${q.offer}\n\n${q.kind === "orders" ? "Order here" : "Book a time here"}: ${link}\n\n#ad I earn when you ${q.kind === "orders" ? "order" : "book"} through my link.`;
+  const post = `${q.title} – ${q.brand}\n\n${q.offer}\n\n${kind.cta}: ${link}\n\n#ad I earn when you ${kind.verb} through my link.`;
   const copy = () => navigator.clipboard.writeText(link).then(() => toast("Link copied"), () => toast("Copying is blocked. Select the link and copy it yourself."));
   const waiting = results.filter((r) => r.status === "New" || r.status === "Attended").length;
   return (
@@ -81,7 +81,7 @@ function Mine({ m: { quest: q, entry, results, week, done, open, full } }: { m: 
       <details className="gap"><summary>What to do</summary><p className="offertext">{q.brief}</p></details>
       <div className="grid stats gap">
         <Stat label="Link opened by" value={count(entry.clicks)} sub="People, not repeat visits" />
-        <Stat label="In progress" value={count(waiting)} sub={q.kind === "orders" ? "Orders being checked" : "Booked or being checked"} />
+        <Stat label="In progress" value={count(waiting)} sub={kind.checking} />
         <Stat label="Earned" value={money(results.reduce((a, r) => a + paidFor(r), 0))} sub="Including bonuses" />
       </div>
       {results.length > 0 && <button className="button outline small gap" onClick={() => setListing(true)}>See all {count(results.length)} customer{results.length === 1 ? "" : "s"}</button>}
@@ -89,7 +89,7 @@ function Mine({ m: { quest: q, entry, results, week, done, open, full } }: { m: 
         <Modal label={`Customers for ${q.title}`} onClose={() => setListing(false)}>
           <h2>Your customers</h2>
           <p>We don’t show who they are, to protect their privacy.</p>
-          <DataTable head={["Customer", q.kind === "orders" ? "Ordered" : "Booked for", "Status", "Earned"]} empty="" rows={results.map((r, i) => ({
+          <DataTable head={["Customer", kind.when, "Status", "Earned"]} empty="" rows={results.map((r, i) => ({
             key: r.id, cells: [`Customer ${results.length - i}`, r.startsAt ? dayTime(r.startsAt) : date(r.createdAt), <><StatusChip status={progress(r, q.kind)} />{r.note && <span className="meta"> {r.note}</span>}</>, paidFor(r) ? `${money(r.reward)}${r.bonus ? ` + ${money(r.bonus)} bonus` : ""}` : "–"],
           }))} />
         </Modal>

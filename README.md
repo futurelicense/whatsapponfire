@@ -76,9 +76,9 @@ its own smallest withdrawal (Prices & settings). One level only: nobody earns fr
 
 ## Quests
 
-Admins run these for brands (Admin > WhatsAppers > Quests). A quest has a target of orders, attended bookings or closed deals, a reward
-for each, a bonus for reaching the target, and a number of places. It can repeat weekly. WhatsAppers opt in at `/quests` and share
-`/q/<code>`, where customers order or pick a time. The admin passes customers to the brand, then confirms each result, which pays the
+Admins run these for brands (Admin > WhatsAppers > Quests). A quest has a target of orders, sign-ups, new members, attended bookings or closed
+deals, a reward for each, a bonus for reaching the target, and a number of places. It can repeat weekly. WhatsAppers opt in at `/quests` and share
+`/q/<code>`, where customers order, sign up, join or pick a time. Sign-up and member quests can send them on to the brand's own page or group. The admin passes customers to the brand, then confirms each result, which pays the
 WhatsAppers wallet. Booking and deal quests need times added before they can open. Times are in Lagos time.
 
 ## Installable app
