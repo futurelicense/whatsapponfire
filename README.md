@@ -46,7 +46,9 @@ payments when a buyer closes the tab early. Paystack can't reach localhost, wher
 - An order starts as "Awaiting payment". Partners see it only once Paystack confirms the exact amount.
 - A second payment for one order is marked "Duplicate", and an unexpected amount "Review". An admin refunds those under Payments & refunds.
 - Refunds go through Paystack: open the item under its orders tab and choose "Cancel and refund".
-- Payouts are manual: approve, send the bank transfer, then record its reference.
+- A withdrawal is a request. An admin pays it under Money > Withdrawals through Paystack Transfers (which must be enabled on the
+  Paystack account, with money in its balance), or records a transfer made by hand. Each attempt has one reference, so it can't be
+  sent twice. If Paystack asks for a code, the admin enters it there.
 - With a live key, sample profiles can't be bought. Delete or reject them before launch.
 
 `PAYSTACK_BASE_URL` points the server at a stand-in for testing.

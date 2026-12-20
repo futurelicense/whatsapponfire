@@ -26,7 +26,7 @@ async function refused(sql: string, args: unknown[], message: RegExp) {
 const user = (id: string, name: string) => db.query(
   "insert into auth.users (id, email, raw_user_meta_data, aud, role) values ($1, $2, $3, 'authenticated', 'authenticated')",
   [id, `${id}@example.invalid`, { name, mobile: "08012345678", state: "Lagos", role: "admin" }]);
-const brief = { brand: "B", objective: "O", link: "https://x.test" };
+const brief = { brand: "B", objective: "O", link: "https://x.test", phone: "0803 000 0000" };
 const add = "select public.add_to_cart($1, $2)", pay = "select public.checkout('Biz', 'a@b.co', $1)";
 const TOKEN = "test-token";
 const settle = "select public.server_settle($1, $2, $3, $4, 'NGN', 'card')";
@@ -95,7 +95,7 @@ describe.skipIf(!on)("database", () => {
 
   it("every admin function checks for admin", async () => {
     const fns = await rows("select prosrc from pg_proc where pronamespace = 'public'::regnamespace and proname like 'admin_%'");
-    expect(fns).toHaveLength(46);
+    expect(fns).toHaveLength(48);
     fns.forEach((f) => expect(f.prosrc).toContain("private.require_admin()"));
   });
 
@@ -203,7 +203,7 @@ describe.skipIf(!on)("database", () => {
     await as(P); expect(await value("select count(*)::int from public.refunds")).toBe(0);
   });
 
-  it("marks a payout paid only after approval and with a reference, then locks it", async () => {
+  it("marks a payout paid by hand only with a reference, then locks it", async () => {
     const { item } = await booking();
     await as(P); await db.query("select public.save_bank_account($1, '058', 'GTBank', '0001234567', 'ADA PARTNER')", [TOKEN]);
     await as(ADMIN); await db.query("select public.admin_set_item_status($1, 'Completed')", [item]);
@@ -212,12 +212,49 @@ describe.skipIf(!on)("database", () => {
     const set = "select public.admin_set_payout_status((select id from public.payouts), $1, $2)";
     await as(ADMIN);
     expect(await value("select account_number from public.payouts")).toBe("0001234567"); // as requested, not as edited since
-    await refused(set, ["Paid", "REF"], /Approve/);
-    await db.query(set, ["Approved", null]);
     await refused(set, ["Paid", " "], /reference/);
     await db.query(set, ["Paid", "REF"]);
     await refused(set, ["Rejected", null], /can’t be changed/);
     await as(A); expect(await value("select count(*)::int from public.bank_accounts")).toBe(0);
+  });
+
+  it("sends a withdrawal through Paystack once, and tries again only when the last try is known to have failed", async () => {
+    const { item } = await booking();
+    await as(P); await db.query("select public.save_bank_account($1, '058', 'GTBank', '0001234567', 'ADA PARTNER')", [TOKEN]);
+    await as(ADMIN); await db.query("select public.admin_set_item_status($1, 'Completed')", [item]);
+    await as(P); await db.query("select public.request_payout(750)"); const id = await value("select id from public.payouts") as string;
+    const begin = "select public.admin_start_transfer($1)", said = async (ref: string, status: string, token = TOKEN) => { await as(null); return value("select public.server_record_transfer($1, $2, $3, 'TRF_1', 'Low balance', false)", [token, ref, status]); };
+    const payout = async () => { await as(ADMIN); return (await rows("select status, note, needs_otp, transfer_reference from public.payouts where id = $1", [id]))[0]; };
+    await refused(begin, [id], /Only admins/);
+    await as(ADMIN); const first = await value(begin, [id]) as { reference: string }; expect(first).toMatchObject({ reference: `wof-${id.toLowerCase()}-1`, amount: 750, bankCode: "058", accountNumber: "0001234567" });
+    await refused(begin, [id], /already been dealt with/); for (const s of ["Rejected", "Paid", "Requested"]) await refused("select public.admin_set_payout_status($1, $2, 'X')", [id, s], /already sending/); await refused("select public.admin_delete_user($1)", [P], /money owed/);
+    await as(null); await refused("select public.server_record_transfer('wrong', $1, 'success', null, '', false)", [first.reference], /Not allowed/);
+    expect(await said(first.reference, "otp")).toBe("Sending"); expect((await payout()).needs_otp).toBe(true);
+    // Never reached Paystack: the same reference again. Failed there: a new one.
+    expect(await said(first.reference, "missing")).toBe("Requested"); expect((await payout()).note).toBe("Low balance"); expect((await value(begin, [id]) as { reference: string }).reference).toBe(first.reference);
+    expect(await said(first.reference, "failed")).toBe("Requested"); await as(ADMIN); const second = await value(begin, [id]) as { reference: string }; expect(second.reference).toMatch(/-2$/);
+    expect(await said(first.reference, "success")).toBe("Unknown"); expect(await said(second.reference, "pending")).toBe("Sending"); expect(await said(second.reference, "success")).toBe("Paid"); expect(await said(second.reference, "failed")).toBe("Paid");
+    expect(await payout()).toMatchObject({ status: "Paid", transfer_reference: second.reference }); await refused(begin, [id], /already been dealt with/);
+    await as(P); await refused("select public.request_payout(1)", [], /more than/); expect(await said(second.reference, "reversed")).toBe("Requested"); expect((await payout()).note).toMatch(/sent the money back/);
+    await as(P); for (let i = 0; i < 15; i++) expect(await value("select public.start_bank_lookup()")).toBe(P); await refused("select public.start_bank_lookup()", [], /too many accounts/);
+  });
+
+  it("keeps brief files private to the buyer, the booked partner and admins", async () => {
+    const path = `${A}/ad.pdf`, put = "insert into storage.objects (bucket_id, name) values ('briefs', $1)", sees = async (who: string | null) => { await as(who); return (await rows("select name from storage.objects where bucket_id = 'briefs' and name = $1", [path])).length; };
+    await as(P); await db.query("select public.apply_as_partner($1)", [application]); const partner = await value("select id from public.partners where owner_id = $1", [P]); await as(ADMIN); await db.query("select public.admin_set_partner_status($1, 'Approved')", [partner]);
+    const ad = { kind: "shoutout", partnerId: partner, format: "link" };
+    await as(P); await refused(put, [path], /row-level security/);
+    await as(A); await refused(add, [ad, { ...brief, phone: "" }], /contact number/); await refused(add, [ad, { ...brief, phone: "123" }], /valid brand contact/); await refused(add, [ad, { ...brief, file: path }], /didn’t upload/); await refused(add, [ad, { ...brief, file: `${P}/x.pdf` }], /didn’t upload/);
+    await db.query(put, [path]); await db.query(add, [ad, { ...brief, file: path, fileName: "My ad.pdf" }]); const order = await value(pay, [1000]);
+    expect([await sees(A), await sees(P), await sees(ADMIN), await sees(null)]).toEqual([1, 0, 1, 0]);
+    await report(await start(order), "success", 100_000); expect(await sees(P)).toBe(1);
+    await as(ADMIN); const item = await value("select id from public.order_items where order_id = $1", [order]); await db.query("select public.admin_update_brief($1, $2)", [item, { brand: "New", objective: "O", link: "https://x.test", phone: "08030000001" }]);
+    expect(await value("select brief from public.order_items where id = $1", [item])).toMatchObject({ brand: "New", file: path, fileName: "My ad.pdf", phone: "2348030000001" });
+  });
+
+  it("lets a buyer take the last contacts even below the smallest order", async () => {
+    const pool = await stock(60); await as(A); await refused(add, [contacts(pool, 49), brief], /no longer available/); await db.query(add, [contacts(pool, 55), brief]); await db.query(pay, [2750]);
+    await refused(add, [contacts(pool, 4), brief], /no longer available/); await db.query(add, [contacts(pool, 5), brief]); await db.query(pay, [250]); await refused(add, [contacts(pool, 0), brief], /no longer available/);
   });
 
   it("lets admins manage partners, packages and prices, and logs it", async () => {

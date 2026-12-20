@@ -113,6 +113,8 @@ export function Modal({ label, onClose, children }: { label: string; onClose: ()
   );
 }
 
+export const Phone = ({ number }: { number: string }) => <a className="green" href={`tel:+${number}`}>+{number}</a>;
+
 /** Only http(s) links are ever rendered as links. */
 export const SafeLink = ({ url }: { url: string }) =>
   /^https?:\/\//i.test(url) ? <a className="green" href={url} target="_blank" rel="noopener noreferrer nofollow">{url}</a> : <>{url || "None"}</>;

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { DataTable, Modal, Row, SafeLink } from "@/components/ui";
+import { BriefFile } from "@/components/BriefFile";
+import { DataTable, Modal, Phone, Row, SafeLink } from "@/components/ui";
 import { useUi } from "@/components/ui-provider";
 import { admin } from "@/lib/api";
 import { ITEM_STATUSES, type ItemKind, type ItemStatus, type OrderItem } from "@/lib/domain";
@@ -41,7 +42,7 @@ function ItemModal({ item, onClose }: { item: OrderItem; onClose: () => void }) 
   async function saveBrief(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const v = values(e.currentTarget);
-    if (await run(() => admin.updateBrief(item.id, { brand: v.text("brand"), objective: v.text("objective"), link: v.text("link"), asset: v.text("asset") }), "Brief saved")) setEditing(false);
+    if (await run(() => admin.updateBrief(item.id, { brand: v.text("brand"), objective: v.text("objective"), link: v.text("link"), asset: v.text("asset"), phone: v.text("phone") }), "Brief saved")) setEditing(false);
   }
   async function cancelAndRefund() {
     const note = window.prompt(`Cancel this item and refund ${money(item.price)} to the buyer?\n\nReason (kept in your records):`);
@@ -57,6 +58,7 @@ function ItemModal({ item, onClose }: { item: OrderItem; onClose: () => void }) 
         <h2>Edit brief</h2>
         <form className="fields gap" onSubmit={saveBrief}>
           <Field label="Brand" name="brand" required maxLength={80} defaultValue={item.brief.brand} />
+          <Field label="Brand contact number" name="phone" type="tel" maxLength={20} required={item.kind === "shoutout"} defaultValue={item.brief.phone} />
           <label className="field">Campaign objective<textarea name="objective" required maxLength={1000} defaultValue={item.brief.objective} /></label>
           <Field label="Link" name="link" type="url" defaultValue={item.brief.link} />
           <Field label="Image or video URL" name="asset" type="url" defaultValue={item.brief.asset} />
@@ -76,6 +78,8 @@ function ItemModal({ item, onClose }: { item: OrderItem; onClose: () => void }) 
       <Row label="Brand">{item.brief.brand}</Row>
       <Row label="Brief">{item.brief.objective}</Row>
       <Row label="Link"><SafeLink url={item.brief.link} /></Row>
+      {item.brief.phone && <Row label="Brand contact"><Phone number={item.brief.phone} /></Row>}
+      {item.brief.file && <Row label="File"><BriefFile brief={item.brief} /></Row>}
       {item.brief.asset && <Row label="Asset"><SafeLink url={item.brief.asset} /></Row>}
       <Row label="Amount">{money(item.price)}</Row>
       {item.partnerId && <Row label={`Commission (${item.commission}%)`}>{money(item.fee)}</Row>}

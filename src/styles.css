@@ -1544,3 +1544,6 @@ summary { cursor: pointer; font-weight: 650; }
 .slotgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 10px; }
 .slotgrid button { min-height: 46px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--text); font-weight: 650; }
 .slotgrid button.selected { border-color: var(--green); background: #28422a; color: var(--green); }
+input[type="file"] { padding: 10px; }
+input[type="file"]::file-selector-button { font: inherit; margin-right: 12px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 9px; background: #28422a; color: var(--text); cursor: pointer; }
+.filelink { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow-wrap: anywhere; text-align: left; white-space: normal; }

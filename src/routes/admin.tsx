@@ -14,7 +14,7 @@ import { Whatsappers } from "@/components/admin/whatsappers";
 import { Users as UserAdmin } from "@/components/admin/users";
 import { RequireAccount } from "@/components/RequireAccount";
 import { DataTable, PageHead, pageTitle, Stat, StatusChip } from "@/components/ui";
-import { adminTotals, allOrders, isAdmin, needsDecision, orderStatus, orderTotal, shortOrders, type AppState } from "@/lib/domain";
+import { adminTotals, allOrders, isAdmin, needsDecision, orderStatus, orderTotal, shortOrders, type AppState, type Payout } from "@/lib/domain";
 import { count, money, oneOf } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
@@ -22,7 +22,7 @@ import { useStore } from "@/lib/store";
 const SECTIONS = [
   { label: "Overview", icon: LayoutDashboard, tabs: [{ id: "overview", label: "Overview" }] },
   { label: "Orders", icon: ClipboardList, tabs: [{ id: "shoutout", label: "WhatsApp Ads" }, { id: "ugc", label: "UGC videos" }, { id: "leads", label: "Contacts" }, { id: "fire", label: "Fire Campaigns" }, { id: "repost", label: "Reposts" }] },
-  { label: "Money", icon: Wallet, tabs: [{ id: "payments", label: "Payments & refunds" }, { id: "payouts", label: "Payouts" }] },
+  { label: "Money", icon: Wallet, tabs: [{ id: "payments", label: "Payments & refunds" }, { id: "payouts", label: "Withdrawals" }] },
   { label: "Partners", icon: Handshake, tabs: [{ id: "influencer", label: "Influencers" }, { id: "creator", label: "Creators" }, { id: "reposters", label: "Reposters" }] },
   { label: "WhatsAppers", icon: Trophy, tabs: [{ id: "whatsappers", label: "Pot & referrals" }, { id: "quests", label: "Quests" }] },
   { label: "Packages", icon: Package, tabs: [{ id: "contacts", label: "Contact packages" }, { id: "packages", label: "Fire packages" }] },
@@ -80,6 +80,7 @@ function Console({ tab, open }: { tab: TabId; open: (id: TabId) => void }) {
   );
 }
 
+const unpaid = (w: Payout) => w.status !== "Paid" && w.status !== "Rejected";
 /** What needs a decision right now, each linking to where it's handled. */
 const todo = (s: AppState): { tab: TabId; label: string; count: number }[] => [
   { tab: "influencer" as const, label: "Influencer applications", count: s.partners.filter((p) => p.role === "influencer" && p.status === "Pending review").length },
@@ -94,7 +95,7 @@ const todo = (s: AppState): { tab: TabId; label: string; count: number }[] => [
   { tab: "fire" as const, label: "Fire Campaigns to start", count: s.items.filter((i) => i.kind === "fire" && i.status === "Confirmed").length },
   { tab: "leads" as const, label: "Requests to copy contacts again", count: s.contactAccess.filter((a) => a.requestedAt).length },
   { tab: "contacts" as const, label: "Paid contact orders short of numbers", count: shortOrders(s).length },
-  { tab: "payouts" as const, label: "Payouts to review or pay", count: s.payouts.filter((w) => w.status === "Requested" || w.status === "Approved").length },
+  { tab: "payouts" as const, label: "Withdrawals to pay", count: s.payouts.filter(unpaid).length },
   { tab: "payments" as const, label: "Payments to resolve", count: s.payments.filter((p) => (p.status === "Duplicate" || p.status === "Review") && !s.refunds.some((r) => r.payment === p.reference)).length },
   { tab: "payments" as const, label: "Refunds that are stuck", count: s.refunds.filter((r) => r.status === "Failed" || r.status === "Needs attention").length },
   { tab: "moderation" as const, label: "Reported messages", count: new Set(s.reports.map((r) => r.messageId)).size },
@@ -108,7 +109,7 @@ function Campaigns() {
 function Overview() {
   const s = useStore((x) => x);
   const t = adminTotals(s), tasks = todo(s);
-  const owed = s.payouts.filter((w) => w.status === "Requested" || w.status === "Approved").reduce((a, w) => a + w.amount, 0);
+  const owed = s.payouts.filter(unpaid).reduce((a, w) => a + w.amount, 0);
   // Days are counted in Lagos time, as YYYY-MM-DD.
   const lagos = (at: number) => new Date(at).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
   const today = lagos(Date.now()), weekAgo = lagos(Date.now() - 7 * 864e5);
@@ -130,7 +131,7 @@ function Overview() {
         <Stat label="Gross sales" value={money(t.sales)} sub="Paid, less cancelled" />
         <Stat label="Platform commission" value={money(t.commission)} sub="From partner bookings" />
         <Stat label="Paid orders" value={count(s.orders.filter((o) => o.paidAt).length)} sub={`${s.orders.filter((o) => !o.paidAt).length} unpaid`} />
-        <Stat label="Payouts waiting" value={money(owed)} sub="Requested or approved" />
+        <Stat label="Withdrawals waiting" value={money(owed)} sub="Requested, not paid yet" />
       </div>
       <Panel title="Recent orders" sub="The five most recent.">
         <DataTable head={["Reference", "Campaign", "Total", "Status"]} empty="No orders yet." rows={allOrders(s).slice(0, 5).map((o) => ({ key: o.id, cells: [o.id, o.items.map((i) => i.title).join(", "), money(orderTotal(o)), <StatusChip status={orderStatus(o)} />] }))} />

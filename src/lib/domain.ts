@@ -8,7 +8,7 @@ export const ITEM_STATUSES = ["Awaiting payment", "Confirmed", "In progress", "I
 export type ItemStatus = (typeof ITEM_STATUSES)[number];
 export const APPLICATION_STATUSES = ["Pending review", "Approved", "Rejected"] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
-export const PAYOUT_STATUSES = ["Requested", "Approved", "Paid", "Rejected"] as const;
+export const PAYOUT_STATUSES = ["Requested", "Approved", "Sending", "Paid", "Rejected"] as const;
 export type PayoutStatus = (typeof PAYOUT_STATUSES)[number];
 export type Role = "influencer" | "creator";
 export type ItemKind = "shoutout" | "ugc" | "leads" | "fire" | "repost";
@@ -18,7 +18,7 @@ export interface Partner {
   id: string; ownerId: string | null; role: Role; name: string; city: string; niche: string; contacts: number; views: number; base: number;
   rates: Record<DurationId, number>; portfolio: string; house: boolean; demo: boolean; tier: string; rating: string | null; photo: string | null; status: ApplicationStatus; createdAt: number;
 }
-export interface Brief { brand: string; objective: string; link: string; asset: string }
+export interface Brief { brand: string; objective: string; link: string; asset: string; file?: string; fileName?: string; phone?: string }
 export type Selection =
   | { kind: "shoutout"; partnerId: string; format: FormatId }
   | { kind: "ugc"; partnerId: string; duration: DurationId }
@@ -32,7 +32,7 @@ export interface OrderItem extends Quote {
 }
 export interface OrderRow { id: string; userId: string | null; business: string; email: string; paidAt: number | null; createdAt: number }
 export interface Order extends OrderRow { items: OrderItem[] }
-export interface Payout { id: string; userId: string | null; amount: number; source: "work" | "whatsappers"; status: PayoutStatus; bankName: string; accountNumber: string; accountName: string; transferReference: string | null; createdAt: number }
+export interface Payout { id: string; userId: string | null; amount: number; source: "work" | "whatsappers"; status: PayoutStatus; bankName: string; accountNumber: string; accountName: string; transferReference: string | null; note: string; needsOtp: boolean; createdAt: number }
 export interface Payment { reference: string; orderId: string; userId: string | null; amount: number; received: number | null; status: "Pending" | "Paid" | "Failed" | "Review" | "Duplicate"; channel: string | null; mode: "test" | "live"; createdAt: number }
 export interface Refund { id: string; payment: string; itemId: string | null; userId: string | null; amount: number; status: "Processing" | "Needs attention" | "Failed" | "Refunded"; note: string; createdAt: number }
 export interface BankAccount { userId: string; bankCode: string; bankName: string; accountNumber: string; accountName: string }
@@ -144,6 +144,8 @@ export const listCreators = (s: AppState) => listed(s, "creator");
 export const applications = (s: AppState) => s.partners.filter((p) => p.ownerId !== null);
 
 export const formatExtra = (s: Settings, format: FormatId) => (format === "photo" ? s.photoExtra : format === "video" ? s.videoExtra : 0);
+/** The smallest order, or whatever is left when that's less. */
+export const contactMin = (p: ContactPackage) => Math.min(p.minOrder, p.available);
 export const contactRate = (p: ContactPackage, type: LeadTypeId) => (type === "file" ? p.rateFile : p.rateLink);
 /** Paid orders waiting for an admin to add more numbers. */
 export const shortOrders = (s: AppState) => s.items.filter((i) => isLive(i) && s.contactAccess.some((a) => a.itemId === i.id && a.ready < (i.quantity ?? 0)));
@@ -161,7 +163,7 @@ export function quote(s: AppState, sel: Selection): Quote | null {
   }
   if (sel.kind === "leads") {
     const t = LEAD_TYPES.find((x) => x.id === sel.leadType), p = s.contactPackages.find((x) => x.id === sel.packageId && x.active);
-    return t && p && sel.count >= p.minOrder && sel.count <= p.available ? { title: "WhatsApp Contacts", detail: `${sel.count} · ${t.label} · ${p.city} · ${p.interest}`, price: contactRate(p, t.id) * sel.count } : null;
+    return t && p && sel.count > 0 && sel.count >= contactMin(p) && sel.count <= p.available ? { title: "WhatsApp Contacts", detail: `${sel.count} · ${t.label} · ${p.city} · ${p.interest}`, price: contactRate(p, t.id) * sel.count } : null;
   }
   const p = activePackages(s).find((x) => x.id === sel.packageId);
   return p ? { title: `${p.name} Fire Campaign`, detail: p.items.join(" · "), price: p.price } : null;

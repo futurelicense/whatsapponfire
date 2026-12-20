@@ -1,12 +1,13 @@
+import { useLoaderData } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { DataTable, Modal, Row, Stat, StatusChip } from "@/components/ui";
 import { useUi } from "@/components/ui-provider";
 import { admin } from "@/lib/api";
-import { adminTotals, PAYOUT_STATUSES, type Payout, type PayoutStatus } from "@/lib/domain";
+import { adminTotals, type Payout } from "@/lib/domain";
 import { date, money } from "@/lib/format";
-import { confirmPayment, sendRefund } from "@/lib/payments";
+import { confirmPayment, sendPayout, sendRefund } from "@/lib/payments";
 import { useStore } from "@/lib/store";
-import { Field, Panel, StatusSelect, values } from "./shared";
+import { Field, Panel, values } from "./shared";
 
 export function Payments() {
   const { run, busy, toast } = useUi();
@@ -51,40 +52,79 @@ export function Payments() {
   );
 }
 
-const next = (status: PayoutStatus): readonly PayoutStatus[] => (status === "Paid" ? ["Paid"] : status === "Approved" ? ["Requested", "Approved", "Rejected"] : PAYOUT_STATUSES.filter((s) => s !== "Paid"));
 export function Payouts() {
-  const { run, busy } = useUi();
+  const { run, busy, toast } = useUi();
   const payouts = useStore((s) => s.payouts);
   const accounts = useStore((s) => s.accounts);
-  const [paying, setPaying] = useState<Payout | null>(null);
-  async function paid(e: FormEvent<HTMLFormElement>) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = payouts.find((w) => w.id === openId);
+  const check = (w: Payout) => void run(async () => { const r = await sendPayout("check", w.id); toast(r.reason ?? `Payout status: ${r.status}`); });
+  const reject = (w: Payout) => { if (window.confirm(`Reject this request? ${money(w.amount)} goes back to their balance.`)) void run(() => admin.setPayoutStatus(w.id, "Rejected"), "Request rejected"); };
+  return (
+    <Panel title="Withdrawal requests" sub="Each request is one payment. Pay it here through Paystack, or record a transfer you made yourself.">
+      <DataTable head={["Reference", "Person", "For", "Amount", "Pay to", "Status", "Action"]} empty="No withdrawal requests yet." rows={payouts.map((w) => ({
+        key: w.id,
+        cells: [<>{w.id}<br /><span className="meta">{date(w.createdAt)}</span></>, accounts.find((a) => a.id === w.userId)?.name ?? "Deleted user", w.source === "whatsappers" ? "WhatsAppers" : "Partner work", money(w.amount), `${w.accountName}, ${w.bankName} ${w.accountNumber}`,
+          <><StatusChip status={w.status} />{w.note && <div className="warn">{w.note}</div>}</>,
+          w.status === "Paid" ? w.transferReference ?? "–"
+            : w.status === "Rejected" ? <button className="button outline" disabled={busy} aria-label={`Reopen ${w.id}`} onClick={() => void run(() => admin.setPayoutStatus(w.id, "Requested"), "Request reopened")}>Reopen</button>
+            : w.status === "Sending" ? <div className="rowactions">{w.needsOtp && <button className="button primary" aria-label={`Enter the code for ${w.id}`} onClick={() => setOpenId(w.id)}>Enter code</button>}<button className="button outline" disabled={busy} aria-label={`Check ${w.id} with Paystack`} onClick={() => check(w)}>Check with Paystack</button></div>
+            : <div className="rowactions"><button className="button primary" aria-label={`Pay ${w.id}`} onClick={() => setOpenId(w.id)}>Pay</button><button className="button outline" disabled={busy} aria-label={`Reject ${w.id}`} onClick={() => reject(w)}>Reject</button></div>],
+      }))} />
+      {open && <PayModal w={open} onClose={() => setOpenId(null)} />}
+    </Panel>
+  );
+}
+
+function PayModal({ w, onClose }: { w: Payout; onClose: () => void }) {
+  const { run, busy, toast } = useUi();
+  const mode = useLoaderData({ from: "__root__" });
+  const said = (r: { status: string; reason?: string }) => toast(r.reason ?? (r.status === "Paid" ? "Paid" : r.status === "Sending" ? "Paystack is sending it" : `Payout status: ${r.status}`));
+  async function send() {
+    await run(async () => said(await sendPayout("pay", w.id)));
+  }
+  async function confirm(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const otp = values(e.currentTarget).text("otp");
+    if (await run(async () => said(await sendPayout("confirm", w.id, otp)))) onClose();
+  }
+  async function byHand(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const reference = values(e.currentTarget).text("reference");
-    if (await run(() => admin.setPayoutStatus(paying!.id, "Paid", reference), "Payout marked as paid")) setPaying(null);
+    if (await run(() => admin.setPayoutStatus(w.id, "Paid", reference), "Payout marked as paid")) onClose();
   }
+  const waiting = w.status === "Requested" || w.status === "Approved";
   return (
-    <Panel title="Payout review" sub="Approve a request, send the money from your bank, then record the transfer.">
-      <DataTable head={["Reference", "Person", "For", "Amount", "Pay to", "Status", "Action"]} empty="No payout requests yet." rows={payouts.map((w) => ({
-        key: w.id,
-        cells: [w.id, accounts.find((a) => a.id === w.userId)?.name ?? "Deleted user", w.source === "whatsappers" ? "WhatsAppers" : "Partner work", money(w.amount), `${w.accountName}, ${w.bankName} ${w.accountNumber}`,
-          <StatusSelect label={`Status of payout ${w.id}`} options={next(w.status)} value={w.status} onChange={(v) => void run(() => admin.setPayoutStatus(w.id, v), "Payout status updated")} />,
-          w.status === "Approved" ? <button className="button primary" aria-label={`Record payment for ${w.id}`} onClick={() => setPaying(w)}>Record payment</button> : w.transferReference ?? "–"],
-      }))} />
-      {paying && (
-        <Modal label="Record payment" onClose={() => setPaying(null)}>
-          <h2>Record payment</h2>
-          <p>Send the money first. This can’t be undone.</p>
-          <Row label="Amount">{money(paying.amount)}</Row>
-          <Row label="Account name">{paying.accountName}</Row>
-          <Row label="Bank">{paying.bankName}</Row>
-          <Row label="Account number">{paying.accountNumber}</Row>
-          <Row label="Requested">{date(paying.createdAt)}</Row>
-          <form className="fields gap" onSubmit={paid}>
-            <Field label="Bank transfer reference" name="reference" required maxLength={100} autoComplete="off" />
-            <button className="button primary" type="submit" disabled={busy}>Mark as paid</button>
-          </form>
-        </Modal>
+    <Modal label="Pay this request" onClose={onClose}>
+      <h2>{waiting ? "Pay this request" : w.needsOtp ? "Enter Paystack’s code" : `Payout ${w.status.toLowerCase()}`}</h2>
+      <Row label="Amount">{money(w.amount)}</Row>
+      <Row label="Account name">{w.accountName}</Row>
+      <Row label="Bank">{w.bankName}</Row>
+      <Row label="Account number">{w.accountNumber}</Row>
+      <Row label="Requested">{date(w.createdAt)}</Row>
+      {w.note && <p className="warn">Last try: {w.note}</p>}
+      {w.needsOtp && (
+        <form className="fields gap" onSubmit={confirm}>
+          <p>Paystack has sent a code to the phone on your Paystack account. The money moves once you enter it.</p>
+          <Field label="Code" name="otp" required inputMode="numeric" maxLength={10} autoComplete="one-time-code" />
+          <button className="button primary" type="submit" disabled={busy}>{busy ? "Please wait…" : "Confirm and send"}</button>
+        </form>
       )}
-    </Panel>
+      {w.status === "Sending" && !w.needsOtp && <p className="info">Paystack is sending this. The status updates here when the bank confirms.</p>}
+      {w.status === "Paid" && <p className="info">Paid. Reference: {w.transferReference}</p>}
+      {waiting && (
+        <>
+          {mode !== "off" && <button className="button primary wide" disabled={busy} onClick={() => void send()}>{busy ? "Please wait…" : `Send ${money(w.amount)} with Paystack`}</button>}
+          {mode !== "off" && <p className="tiny">{mode === "test" ? "Test mode: no real money moves, but the request will be marked as paid." : "This sends real money from your Paystack balance and can’t be undone."}</p>}
+          <details className="gap" open={mode === "off"}>
+            <summary>I’ve already sent it myself</summary>
+            <form className="fields gap" onSubmit={byHand}>
+              <Field label="Bank transfer reference" name="reference" required maxLength={100} autoComplete="off" />
+              <button className="button outline" type="submit" disabled={busy}>Mark as paid</button>
+            </form>
+          </details>
+        </>
+      )}
+    </Modal>
   );
 }

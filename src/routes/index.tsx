@@ -5,7 +5,7 @@ import { Loaded } from "@/components/RequireAccount";
 import { SectionHead } from "@/components/ui";
 import { Countdown, PotMeter } from "@/components/whatsappers";
 import { BRAND } from "@/lib/catalog";
-import { activePackages, listCreators, listInfluencers, myWhatsapper } from "@/lib/domain";
+import { activePackages, contactMin, listCreators, listInfluencers, myWhatsapper } from "@/lib/domain";
 import { money } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
@@ -15,12 +15,12 @@ function Home() {
   const influencers = useStore(listInfluencers);
   const creators = useStore(listCreators);
   const packages = useStore(activePackages);
-  const contacts = useStore((s) => s.contactPackages.filter((p) => p.available >= p.minOrder));
+  const contacts = useStore((s) => s.contactPackages.filter((p) => p.available > 0));
   // "From" prices come from the live marketplace, so they can't disagree with it.
   const services = [
     { to: "/whatsapp-ads", icon: Megaphone, title: "WhatsApp Ads", text: "Get your offers seen by established status audiences.", from: Math.min(...influencers.map((p) => p.base)) },
     { to: "/creators", icon: Clapperboard, title: "UGC Video Ads", text: "Hire creators for authentic product demonstrations.", from: Math.min(...creators.flatMap((c) => Object.values(c.rates))) },
-    { to: "/audience", icon: Users, title: "Audience Builder", text: "Acquire relevant prospects through permission-based campaigns.", from: Math.min(...contacts.map((p) => Math.min(p.rateFile, p.rateLink) * p.minOrder)) },
+    { to: "/audience", icon: Users, title: "Audience Builder", text: "Acquire relevant prospects through permission-based campaigns.", from: Math.min(...contacts.map((p) => Math.min(p.rateFile, p.rateLink) * contactMin(p))) },
     { to: "/fire", icon: Flame, title: "Fire Campaigns", text: "Create content, distribute it and reach interested prospects in one package.", from: Math.min(...packages.map((p) => p.price)) },
   ] as const;
   const board = useStore((s) => s.board), round = board.round?.open ? board.round : null;

@@ -62,7 +62,7 @@ const loaders = {
       commission: i.commission, fee: i.fee, brief: i.brief, status: i.status, proofUrl: i.proof_url, proofNote: i.proof_note, contactPackage: i.contact_package, quantity: i.quantity, createdAt: ms(i.created_at),
     })),
   }),
-  payouts: async () => ({ payouts: (await all("payouts", "*", ["-created_at", "id"])).map((w) => ({ id: w.id, userId: w.user_id, amount: w.amount, source: w.source, status: w.status, bankName: w.bank_name, accountNumber: w.account_number, accountName: w.account_name, transferReference: w.transfer_reference, createdAt: ms(w.created_at) })) }),
+  payouts: async () => ({ payouts: (await all("payouts", "*", ["-created_at", "id"])).map((w) => ({ id: w.id, userId: w.user_id, amount: w.amount, source: w.source, status: w.status, bankName: w.bank_name, accountNumber: w.account_number, accountName: w.account_name, transferReference: w.transfer_reference, note: w.note, needsOtp: w.needs_otp, createdAt: ms(w.created_at) })) }),
   payments: async () => ({ payments: (await all("payments", "*", ["-created_at", "reference"])).map((p) => ({ reference: p.reference, orderId: p.order_id, userId: p.user_id, amount: p.amount, received: p.received, status: p.status, channel: p.channel, mode: p.mode, createdAt: ms(p.created_at) })) }),
   refunds: async () => ({ refunds: (await all("refunds", "*", ["-created_at", "id"])).map((r) => ({ id: r.id, payment: r.payment_reference, itemId: r.item_id, userId: r.user_id, amount: r.amount, status: r.status, note: r.note, createdAt: ms(r.created_at) })) }),
   bank_accounts: async () => ({ banks: (await all("bank_accounts", "*", ["user_id"])).map((b) => ({ userId: b.user_id, bankCode: b.bank_code, bankName: b.bank_name, accountNumber: b.account_number, accountName: b.account_name })) }),

@@ -128,15 +128,70 @@ export async function listBanks(): Promise<Bank[]> {
   banks = { at: Date.now(), list };
   return list;
 }
-export async function saveBank(accessToken: string, code: string, number: string): Promise<string> {
+/** Proves that a name came from the bank, so saving needn't look it up again. */
+const proofOf = (user: string, code: string, number: string, name: string) => createHmac("sha256", serverToken()).update(JSON.stringify(["bank", user, code, number, name])).digest("hex");
+export async function lookUpAccount(accessToken: string, code: string, number: string): Promise<{ name: string; proof: string }> {
+  const user = await rpc<string>(database(accessToken), "start_bank_lookup", {});
+  const { data } = await paystack(`/bank/resolve?account_number=${number}&bank_code=${encodeURIComponent(code)}`);
+  return { name: data.account_name, proof: proofOf(user, code, number, data.account_name) };
+}
+export async function saveBank(accessToken: string, code: string, number: string, name: string, proof: string): Promise<void> {
   const db = database(accessToken);
   const { data: user } = await db.auth.getUser(accessToken);
   if (!user.user) throw Object.assign(new Error("Sign in to continue."), { code: "P0001" });
   const bank = (await listBanks()).find((b) => b.code === code);
   if (!bank) throw new PaystackRefusal("Choose a bank from the list.", 422);
-  const { data } = await paystack(`/bank/resolve?account_number=${number}&bank_code=${encodeURIComponent(code)}`);
-  await rpc(db, "save_bank_account", { p_token: serverToken(), p_bank_code: code, p_bank_name: bank.name, p_number: number, p_account_name: data.account_name });
-  return data.account_name;
+  const expected = Buffer.from(proofOf(user.user.id, code, number, name)), given = Buffer.from(proof);
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) throw new PaystackRefusal("Check the account again before saving.", 422);
+  await rpc(db, "save_bank_account", { p_token: serverToken(), p_bank_code: code, p_bank_name: bank.name, p_number: number, p_account_name: name });
+}
+
+/* ---------- Payouts ---------- */
+
+interface Outcome { status: string; reason?: string }
+const recordTransfer = (reference: string, status: string, code?: string, note = "") =>
+  rpc<string>(database(), "server_record_transfer", { p_token: serverToken(), p_reference: reference, p_status: status, p_code: code ?? null, p_note: note, p_test: mode() === "test" });
+/** Null when Paystack has no such transfer. */
+async function findTransfer(reference: string): Promise<{ status: string; transfer_code?: string } | null> {
+  try {
+    return (await paystack(`/transfer/verify/${reference}`)).data;
+  } catch (error) {
+    if (error instanceof PaystackRefusal) return null;
+    throw error;
+  }
+}
+/** Pays one approved request. Moves real money with a live key. The reference is accepted by Paystack only once. */
+export async function payOut(accessToken: string, payout: string): Promise<Outcome> {
+  const job = await rpc<{ reference: string; amount: number; bankCode: string; accountNumber: string; accountName: string }>(database(accessToken), "admin_start_transfer", { p_payout: payout });
+  let recipient: string;
+  try {
+    ({ data: { recipient_code: recipient } } = await paystack("/transferrecipient", { type: "nuban", name: job.accountName, account_number: job.accountNumber, bank_code: job.bankCode, currency: "NGN" }));
+  } catch (error) { // Nothing has been sent yet.
+    const reason = error instanceof PaystackRefusal ? error.message : "We couldn’t reach Paystack. Nothing was sent.";
+    return { status: await recordTransfer(job.reference, "missing", undefined, reason), reason };
+  }
+  try {
+    const { data } = await paystack("/transfer", { source: "balance", amount: job.amount * 100, recipient, reference: job.reference, reason: "WhatsAppOnFire payout", currency: "NGN" });
+    return { status: await recordTransfer(job.reference, data.status, data.transfer_code) };
+  } catch (error) {
+    const unsure = { status: "Sending", reason: "Paystack didn’t answer. Use “Check with Paystack” in a minute." };
+    if (!(error instanceof PaystackRefusal)) return unsure;
+    try { // A refusal can also mean it already has this reference.
+      const known = await findTransfer(job.reference);
+      return { status: await recordTransfer(job.reference, known?.status ?? "missing", known?.transfer_code, error.message), reason: known ? undefined : error.message };
+    } catch { return unsure; }
+  }
+}
+export async function checkPayout(accessToken: string, payout: string): Promise<Outcome> {
+  const { reference } = await rpc<{ reference: string }>(database(accessToken), "admin_open_transfer", { p_payout: payout });
+  const known = await findTransfer(reference);
+  return { status: await recordTransfer(reference, known?.status ?? "missing", known?.transfer_code, "Paystack has no record of this transfer, so nothing was sent."), reason: known ? undefined : "Paystack has no record of this transfer. You can pay it again." };
+}
+export async function confirmPayout(accessToken: string, payout: string, otp: string): Promise<Outcome> {
+  const { reference, code } = await rpc<{ reference: string; code: string | null }>(database(accessToken), "admin_open_transfer", { p_payout: payout });
+  if (!code) throw new PaystackRefusal("Paystack isn’t waiting for a code. Check the payout instead.", 422);
+  const { data } = await paystack("/transfer/finalize_transfer", { transfer_code: code, otp });
+  return { status: await recordTransfer(reference, data.status, code) };
 }
 
 /* ---------- Webhook ---------- */
@@ -150,5 +205,9 @@ export async function webhook(request: Request): Promise<Response> {
   // If any of this throws we answer 500 and Paystack sends the event again later.
   if (event.event === "charge.success" && isReference(event.data?.reference)) await settle(event.data.reference);
   else if (String(event.event).startsWith("refund.") && isReference(event.data?.transaction_reference)) await refreshRefunds(event.data.transaction_reference);
+  else if (String(event.event).startsWith("transfer.") && /^wof-wdr-[a-z0-9]+-\d+$/.test(event.data?.reference)) {
+    const known = await findTransfer(event.data.reference);
+    if (known) await recordTransfer(event.data.reference, known.status, known.transfer_code);
+  }
   return new Response("ok");
 }

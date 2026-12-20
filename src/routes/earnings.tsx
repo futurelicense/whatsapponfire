@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { BankModal, WithdrawModal } from "@/components/wallet";
 import { RequireAccount } from "@/components/RequireAccount";
-import { DataTable, Modal, PageHead, pageTitle, Row, SafeLink, SectionHead, Stat, StatusChip } from "@/components/ui";
+import { BriefFile } from "@/components/BriefFile";
+import { DataTable, Modal, PageHead, pageTitle, Phone, Row, SafeLink, SectionHead, Stat, StatusChip } from "@/components/ui";
 import { useUi } from "@/components/ui-provider";
 import { startJob, submitProof } from "@/lib/api";
 import { isPartner, myEarnings, myJobs, myPayouts, net } from "@/lib/domain";
@@ -72,7 +73,7 @@ function Workspace() {
         }))}
       />
       <p className="meta gap">Repost fees and bonuses are included in your balance. <Link className="green" to="/reposter">Open reposter hub</Link>. Referral rewards have their own wallet. <Link className="green" to="/whatsappers">Open WhatsAppers</Link></p>
-      <SectionHead title="Payouts" sub="Our team reviews each request." />
+      <SectionHead title="Payouts" sub="Our team reviews and pays each request." />
       <DataTable head={["Reference", "Requested", "Amount", "Account", "Status"]} empty="No payouts requested yet." rows={payouts.map((w) => ({ key: w.id, cells: [w.id, date(w.createdAt), money(w.amount), `${w.bankName} ••••${w.accountNumber.slice(-4)}`, <StatusChip status={w.status} />] }))} />
 
       {job && (
@@ -84,6 +85,8 @@ function Workspace() {
           <Row label="Brand">{job.brief.brand}</Row>
           <Row label="Brief">{job.brief.objective}</Row>
           <Row label="Link"><SafeLink url={job.brief.link} /></Row>
+          {job.brief.phone && <Row label="Brand contact"><Phone number={job.brief.phone} /></Row>}
+          {job.brief.file && <Row label="File"><BriefFile brief={job.brief} /></Row>}
           {job.brief.asset && <Row label="Asset"><SafeLink url={job.brief.asset} /></Row>}
           <Row label="Price">{money(job.price)}</Row>
           <Row label={`Commission (${job.commission}%)`}>{money(-job.fee)}</Row>

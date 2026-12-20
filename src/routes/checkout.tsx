@@ -1,10 +1,12 @@
 import { createFileRoute, Link, useLoaderData } from "@tanstack/react-router";
 import type { FormEvent } from "react";
+import { BriefFile } from "@/components/BriefFile";
 import { RequireAccount } from "@/components/RequireAccount";
 import { PageHead, pageTitle } from "@/components/ui";
 import { useUi } from "@/components/ui-provider";
 import { cartTotal, myCart, type Account } from "@/lib/domain";
 import { checkout, removeFromCart } from "@/lib/api";
+import { removeBriefFile } from "@/lib/files";
 import { money } from "@/lib/format";
 import { payForOrder } from "@/lib/payments";
 import { useStore } from "@/lib/store";
@@ -70,7 +72,8 @@ function Cart({ account }: { account: Account }) {
               </div>
               {l.quote && <strong>{money(l.quote.price)}</strong>}
             </div>
-            <button className="textbtn" aria-label={`Remove ${l.quote?.title ?? "unavailable item"}`} disabled={busy} onClick={() => void run(() => removeFromCart(l.id), "Removed from your cart")}>Remove</button>
+            {l.brief.file && <div><BriefFile brief={l.brief} /></div>}
+            <button className="textbtn" aria-label={`Remove ${l.quote?.title ?? "unavailable item"}`} disabled={busy} onClick={() => void run(async () => { await removeFromCart(l.id); if (l.brief.file) await removeBriefFile(l.brief.file); }, "Removed from your cart")}>Remove</button>
           </div>
         ))}
         <div className="summaryrow"><span>Total (NGN)</span><strong className="price">{money(total)}</strong></div>

@@ -4,7 +4,7 @@ import { Loaded } from "@/components/RequireAccount";
 import { PageHead, pageTitle, Row, Segmented, SelectField } from "@/components/ui";
 import { useUi } from "@/components/ui-provider";
 import { LEAD_TYPES, type LeadTypeId } from "@/lib/catalog";
-import { contactRate } from "@/lib/domain";
+import { contactMin, contactRate } from "@/lib/domain";
 import { count, money } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
@@ -32,10 +32,10 @@ function Builder() {
   const city = cities.includes(cityChoice) ? cityChoice : cities[0]!;
   const here = packages.filter((p) => p.city === city);
   const p = here.find((x) => x.interest === interestChoice) ?? here[0]!;
-  const soldOut = p.available < p.minOrder;
-  const wanted = typed === "" ? p.minOrder : Number(typed);
+  const soldOut = p.available < 1, least = contactMin(p);
+  const wanted = typed === "" ? least : Number(typed);
   const problem = soldOut ? "Sold out for now. Try another location or interest."
-    : !Number.isInteger(wanted) || wanted < p.minOrder ? `The smallest order is ${count(p.minOrder)}.`
+    : !Number.isInteger(wanted) || wanted < least ? `The smallest order is ${count(least)}.`
     : wanted > p.available ? `Only ${count(p.available)} are available.` : null;
   const rate = contactRate(p, leadType);
   return (
@@ -48,9 +48,9 @@ function Builder() {
           <SelectField label="Audience interest" options={here.map((x) => x.interest)} value={p.interest} onChange={setInterest} />
           <div className="summaryrow"><span>Available now</span><strong className="price">{count(p.available)}</strong></div>
           <label className="field">How many do you want?
-            <input type="number" inputMode="numeric" min={p.minOrder} max={p.available} step={1} value={typed === "" ? p.minOrder : typed} disabled={soldOut} onChange={(e) => setTyped(e.target.value)} aria-describedby="volume-help" />
+            <input type="number" inputMode="numeric" min={least} max={p.available} step={1} value={typed === "" ? least : typed} disabled={soldOut} onChange={(e) => setTyped(e.target.value)} aria-describedby="volume-help" />
           </label>
-          <p id="volume-help" className={problem ? "warn" : "meta"} role={problem ? "status" : undefined}>{problem ?? `From ${count(p.minOrder)} to ${count(p.available)}.`}</p>
+          <p id="volume-help" className={problem ? "warn" : "meta"} role={problem ? "status" : undefined}>{problem ?? (least === p.available ? `Only ${count(least)} left, so that’s the whole order.` : `From ${count(least)} to ${count(p.available)}.`)}</p>
         </div>
         <div className="info gap">Once you’ve paid, you can copy your contacts once. To copy them again, you’ll need our team’s permission.</div>
       </div>

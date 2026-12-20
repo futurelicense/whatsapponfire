@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ContactList } from "@/components/ContactList";
+import { BriefFile } from "@/components/BriefFile";
 import { CampaignTable } from "@/components/reposts";
 import { RequireAccount } from "@/components/RequireAccount";
 import { DataTable, Modal, PageHead, pageTitle, SafeLink, SectionHead, Stat, StatusChip } from "@/components/ui";
@@ -101,6 +102,7 @@ function OrderModal({ order, onClose }: { order: Order; onClose: () => void }) {
           <div className="summaryrow"><strong>{i.title}</strong><StatusChip status={i.status} /></div>
           <p className="meta">{i.detail}</p>
           <p className="meta">Brief: {i.brief.objective}</p>
+          <BriefFile brief={i.brief} />
           {i.contactPackage && isLive(i) && <ContactList item={i} />}
           {i.proofUrl && <p className="meta">Delivery: <SafeLink url={i.proofUrl} />{i.proofNote && ` · ${i.proofNote}`}</p>}
           <strong>{money(i.price)}</strong>
