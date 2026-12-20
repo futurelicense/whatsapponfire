@@ -34,10 +34,16 @@ function Chat() {
   const [guestName, setGuestName] = useState("");
   const [naming, setNaming] = useState(false);
   const log = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  const [newMessages, setNewMessages] = useState(false);
   const members = [...new Set([...messages.map((m) => m.nick), ...(account ? [account.nick] : [])])];
   const go = (id: RoomId) => void navigate({ search: { room: id }, resetScroll: false });
 
-  useEffect(() => { log.current?.scrollTo(0, log.current.scrollHeight); }, [roomId, messages.length]);
+  useEffect(() => { follow.current = true; setNewMessages(false); log.current?.scrollTo(0, log.current.scrollHeight); }, [roomId]);
+  useEffect(() => {
+    if (follow.current) log.current?.scrollTo(0, log.current.scrollHeight);
+    else setNewMessages(true);
+  }, [messages.length]);
 
   useEffect(() => { try { setGuestName(localStorage.getItem("wof_guest_name") ?? ""); } catch { /* Storage blocked: they type it again. */ } }, []);
   useEffect(() => { if (unseen) void seeMentions(roomId).catch(() => {}); }, [unseen, roomId]);
@@ -62,7 +68,7 @@ function Chat() {
   return (
     <>
       <PageHead tag="Public chat rooms" title="The Fire Lounge.">A channel-based community for advertisers, WhatsApp Influencers and UGC creators.</PageHead>
-      <div className="info adminnote">Everyone can read these rooms, so never share private details. {rules}</div>
+      <details className="info chat-rules"><summary>Public room · Read the community guidelines</summary><p>Everyone can read these rooms, so never share private details. {rules}</p></details>
       <div className="chat-shell">
         <aside className="channels" aria-label="Channels">
           <h3>Channels</h3>
@@ -73,7 +79,7 @@ function Chat() {
             <select aria-label="Select channel" value={roomId} onChange={(e) => go(e.target.value as RoomId)}>{ROOMS.map((r) => <option key={r.id} value={r.id}># {r.name}</option>)}</select>
           </div>
           <div className="chat-topic"><h3># {room.name}</h3><p>{room.topic}</p></div>
-          <div className="chatlog" ref={log} role="log" aria-live="polite" tabIndex={0} aria-label={`Messages in ${room.name}`}>
+          <div className="chatlog" ref={log} onScroll={() => { const el = log.current; if (el) { follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 70; if (follow.current) setNewMessages(false); } }} role="log" aria-live="polite" tabIndex={0} aria-label={`Messages in ${room.name}`}>
             {messages.map((m) => (
               <div className={`message ${tagged.has(m.id) ? "tagged" : ""}`} key={m.id}>
                 {m.photo ? <img className="message-avatar" src={photoUrl(m.photo)} alt="" loading="lazy" /> : <span className="message-avatar" aria-hidden="true">{m.nick.slice(0, 2).toUpperCase()}</span>}
@@ -88,6 +94,7 @@ function Chat() {
             ))}
             {!messages.length && <div className="empty"><p>No messages in this room yet.</p></div>}
           </div>
+          {newMessages && <button className="new-messages" onClick={() => { follow.current = true; log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" }); setNewMessages(false); }}>New messages ↓</button>}
           {muted ? (
             <div className="chat-note">This room is temporarily muted by the moderator.</div>
           ) : account ? (

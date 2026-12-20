@@ -28,7 +28,7 @@ export function BriefModal({ selection, onClose, onAdded }: { selection: Selecti
   }
 
   return (
-    <Modal label="Campaign brief" onClose={onClose}>
+    <Modal presentation="page" label="Campaign brief" onClose={onClose}>
       <div className="eyebrow">Campaign brief</div>
       {!item ? <p>This option is no longer available.</p> : (
         <>

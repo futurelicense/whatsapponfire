@@ -7,6 +7,7 @@ import { invitedBy } from "@/lib/visitor";
 import { Modal } from "./ui";
 import { useUi } from "./ui-provider";
 
+export type AuthMode = "signup" | "signin";
 type Mode = "signup" | "signin" | "forgot";
 const COPY = {
   signup: { title: "Create your account", action: "Create account & continue" },
@@ -23,9 +24,9 @@ const MESSAGES: Record<string, string> = {
   over_request_rate_limit: "Too many attempts. Wait a few minutes and try again.",
 };
 
-export function AuthModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+export function AuthModal({ onClose, onDone, initialMode = "signin" }: { onClose: () => void; onDone: () => void; initialMode?: AuthMode }) {
   const { toast } = useUi();
-  const [mode, setMode] = useState<Mode>("signup");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState("");
   const [busy, setBusy] = useState(false);
@@ -75,7 +76,7 @@ export function AuthModal({ onClose, onDone }: { onClose: () => void; onDone: ()
     );
   const signup = mode === "signup";
   return (
-    <Modal label="Sign up or sign in" onClose={onClose}>
+    <Modal presentation="page" label="Your account" onClose={onClose}>
       <div className="eyebrow">Your account</div>
       <h2>{COPY[mode].title}</h2>
       <p>{mode === "forgot" ? "We’ll email you a link to choose a new one." : "Sign in to book a campaign, track your orders or join the chat."}</p>

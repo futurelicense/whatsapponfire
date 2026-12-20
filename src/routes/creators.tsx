@@ -18,15 +18,15 @@ function Creators() {
   const navigate = Route.useNavigate();
   const creators = useStore(listCreators);
   return (
-    <>
+    <div className="marketplace-page">
       <PageHead tag="UGC Marketplace" title="Make your brand relatable.">Select your preferred creator and video duration. Each creator sets their own rates.</PageHead>
-      <div className="card">
+      <div className="card format-card">
         <h3>Video duration</h3>
         <Segmented label="Video duration" options={DURATIONS} value={duration} onChange={(id) => void navigate({ search: { duration: id }, replace: true, resetScroll: false })} />
         <p className="meta">One edited video, one revision and 30-day organic usage rights. Pricing varies by creator.</p>
       </div>
       <SectionHead title="Meet the creators" sub="Select a creator to brief your video." />
       <Loaded><div className="grid">{creators.map((c) => <CreatorCard key={c.id} c={c} duration={duration} />)}</div></Loaded>
-    </>
+    </div>
   );
 }

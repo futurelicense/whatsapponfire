@@ -52,16 +52,16 @@ function Cart({ account }: { account: Account }) {
       </div>
     );
   return (
-    <div className="split">
+    <div className="split checkout-layout">
       <form className="card fields" onSubmit={pay}>
         <h3>Campaign billing details</h3>
         <label className="field">Business name<input required name="business" maxLength={80} defaultValue={lines[0]!.brief.brand} /></label>
         <label className="field">Billing email<input type="email" name="email" required defaultValue={account.email} /></label>
         {unavailable && <p className="warn">Remove the unavailable item to continue.</p>}
-        <button className="button primary" type="submit" disabled={unavailable || busy || mode === "off"}>{mode === "off" ? "Payments aren’t switched on yet" : busy ? "Please wait…" : `Pay ${money(total)}`}</button>
+        <button className="button primary checkout-pay" type="submit" disabled={unavailable || busy || mode === "off"}>{mode === "off" ? "Payments aren’t switched on yet" : busy ? "Please wait…" : `Pay ${money(total)}`}</button>
         <Link to="/whatsapp-ads" className="button outline">Continue browsing</Link>
       </form>
-      <div className="card">
+      <div className="card order-summary">
         <h3>Order summary</h3>
         {lines.map((l) => (
           <div className="cartitem" key={l.id}>

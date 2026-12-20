@@ -77,7 +77,7 @@ function Workspace() {
       <DataTable head={["Reference", "Requested", "Amount", "Account", "Status"]} empty="No payouts requested yet." rows={payouts.map((w) => ({ key: w.id, cells: [w.id, date(w.createdAt), money(w.amount), `${w.bankName} ••••${w.accountNumber.slice(-4)}`, <StatusChip status={w.status} />] }))} />
 
       {job && (
-        <Modal label="Job details" onClose={() => setOpenId(null)}>
+        <Modal presentation="page" label="Job details" onClose={() => setOpenId(null)}>
           <div className="eyebrow">Job</div>
           <h2>{job.title}</h2>
           <p>{job.detail}</p>

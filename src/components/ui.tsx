@@ -90,7 +90,7 @@ export function DataTable({ head, rows, empty }: { head: string[]; rows: { key: 
         <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody>
           {rows.length
-            ? rows.map((r) => <tr key={r.key}>{r.cells.map((c, i) => <td key={i}>{c}</td>)}</tr>)
+            ? rows.map((r) => <tr key={r.key}>{r.cells.map((c, i) => <td key={i} data-label={head[i]}><div className="cell-content">{c}</div></td>)}</tr>)
             : <tr><td colSpan={head.length} className="meta">{empty}</td></tr>}
         </tbody>
       </table>
@@ -98,7 +98,7 @@ export function DataTable({ head, rows, empty }: { head: string[]; rows: { key: 
   );
 }
 
-export function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ label, onClose, children, presentation = "sheet" }: { label: string; onClose: () => void; children: ReactNode; presentation?: "sheet" | "page" }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -106,9 +106,9 @@ export function Modal({ label, onClose, children }: { label: string; onClose: ()
     return () => dialog?.close();
   }, []);
   return (
-    <dialog ref={ref} aria-label={label} onCancel={(e) => { e.preventDefault(); onClose(); }}>
-      <button type="button" className="close" aria-label="Close dialog" onClick={onClose}><X size={20} /></button>
-      {children}
+    <dialog ref={ref} className={`app-modal modal-${presentation}`} aria-label={label} onCancel={(e) => { e.preventDefault(); onClose(); }}>
+      <div className="modal-bar"><span>{label}</span><button type="button" className="close" aria-label="Close dialog" onClick={onClose}><X size={20} /></button></div>
+      <div className="modal-content">{children}</div>
     </dialog>
   );
 }

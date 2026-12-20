@@ -1,17 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Clapperboard, Flame, Megaphone, Repeat2, Users } from "lucide-react";
+import { ArrowUpRight, ChartColumn, Clapperboard, Flame, Megaphone, Repeat2, Users } from "lucide-react";
 import { InfluencerCard } from "@/components/cards";
 import { Loaded } from "@/components/RequireAccount";
 import { SectionHead } from "@/components/ui";
 import { Countdown, PotMeter } from "@/components/whatsappers";
 import { BRAND } from "@/lib/catalog";
-import { activePackages, contactMin, listCreators, listInfluencers, myWhatsapper } from "@/lib/domain";
+import { currentAccount, myOrders, myJobs, activePackages, contactMin, listCreators, listInfluencers, myWhatsapper } from "@/lib/domain";
 import { money } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/")({ component: Home });
 
 function Home() {
+  const account = useStore(currentAccount), orders = useStore(myOrders), jobs = useStore(myJobs);
+  const activeJobs = jobs.filter((j) => j.status === "Confirmed" || j.status === "In progress");
   const influencers = useStore(listInfluencers);
   const creators = useStore(listCreators);
   const packages = useStore(activePackages);
@@ -28,14 +30,26 @@ function Home() {
   const repostFee = useStore((s) => s.settings.repostMinFee);
   return (
     <>
-      <div className="hero">
+      <section className="mobile-home">
+        <div className="eyebrow">{account ? `Welcome back, ${account.name.split(" ")[0]}` : "Create. Distribute. Convert."}</div>
+        <h1>Your next move<br /><span className="green">starts here.</span></h1>
+        <p>Grow your business. Turn your influence into income.</p>
+        <div className="home-actions">
+          <Link to="/explore" className="quick-action"><span><Megaphone size={23} /><ArrowUpRight size={18} /></span><strong>Advertise</strong><small>Find your audience</small></Link>
+          <Link to="/earn" className="quick-action earn"><span><Flame size={23} /><ArrowUpRight size={18} /></span><strong>Earn</strong><small>Put your influence to work</small></Link>
+        </div>
+        {account && orders.length > 0 && <Link to="/dashboard" className="home-activity"><div><strong>Your campaigns</strong><p>{orders.length} order{orders.length === 1 ? "" : "s"} · Follow delivery & payments</p></div><ChartColumn size={21} className="green" /></Link>}
+        {account && activeJobs.length > 0 && <Link to="/earnings" className="home-activity"><div><strong>{activeJobs.length} job{activeJobs.length === 1 ? "" : "s"} ready for you</strong><p>Open your workspace to keep things moving.</p></div><ArrowUpRight size={21} className="green" /></Link>}
+        <Link to="/whatsappers" className="mobile-pot"><Flame size={23} /><div><strong>{round ? `${money(round.left)} in the referral pot` : "Share your link. Grow your rewards."}</strong><p>{round ? `${money(round.reward)} per approved referral` : "Meet the WhatsAppers community"}</p></div><span className="green">Join in →</span></Link>
+      </section>
+      <div className="hero desktop-only">
         <div className="herocopy">
-          <div className="eyebrow">WhatsAppers · Share. Refer. Earn.</div>
-          <h1>Share the fire. <span className="green">Cash out.</span></h1>
-          <p>{round ? `Invite people to ${BRAND.full} and earn ${money(round.reward)} for each genuine referral, until the pot runs out.` : `Invite people to ${BRAND.full} with your own link and earn from each declared pot.`}</p>
+          <div className="eyebrow">Create. Distribute. Convert.</div>
+          <h1>Grow your reach.<br /><span className="green">Fuel your next move.</span></h1>
+          <p>Connect with WhatsApp audiences, create content for your brand, or put your influence to work with {BRAND.full}.</p>
           <div className="actions">
             <Link className="button primary" to="/whatsapp-ads">Start advertising</Link>
-            <Link className="button outline" to="/chat">Join chat rooms</Link>
+            <Link className="button outline" to="/earn">Explore ways to earn</Link>
           </div>
         </div>
         <div className="heroart">
@@ -57,7 +71,7 @@ function Home() {
       {board.recent.length > 0 && <div className="cashouts gap" aria-label="Latest cash-outs">{board.recent.map((x) => <span className="chip" key={x.id}>{x.nick} cashed out {money(x.amount)}</span>)}</div>}
 
       <SectionHead title="Choose your growth strategy" sub="One marketplace for your next campaign. Pick what your business needs." />
-      <div className="grid four">
+      <div className="grid four home-services">
         {services.map(({ to, icon: Icon, title, text, from }) => (
           <Link key={to} className="card service" to={to}>
             <div className="tileicon"><Icon size={23} /></div>

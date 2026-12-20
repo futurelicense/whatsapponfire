@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ApplyRouteImport } from './routes/apply'
 import { Route as AudienceRouteImport } from './routes/audience'
@@ -19,6 +20,7 @@ import { Route as CreatorsRouteImport } from './routes/creators'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as EarnRouteImport } from './routes/earn'
 import { Route as EarningsRouteImport } from './routes/earnings'
+import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as FireRouteImport } from './routes/fire'
 import { Route as PaymentRouteImport } from './routes/payment'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -38,6 +40,11 @@ import { Route as ApiPaystackWebhookRouteImport } from './routes/api/paystack/we
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -83,6 +90,11 @@ const EarnRoute = EarnRouteImport.update({
 const EarningsRoute = EarningsRouteImport.update({
   id: '/earnings',
   path: '/earnings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreRoute = ExploreRouteImport.update({
+  id: '/explore',
+  path: '/explore',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FireRoute = FireRouteImport.update({
@@ -163,6 +175,7 @@ const ApiPaystackWebhookRoute = ApiPaystackWebhookRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/admin': typeof AdminRoute
   '/apply': typeof ApplyRoute
   '/audience': typeof AudienceRoute
@@ -172,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/earn': typeof EarnRoute
   '/earnings': typeof EarningsRoute
+  '/explore': typeof ExploreRoute
   '/fire': typeof FireRoute
   '/payment': typeof PaymentRoute
   '/privacy': typeof PrivacyRoute
@@ -190,6 +204,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/admin': typeof AdminRoute
   '/apply': typeof ApplyRoute
   '/audience': typeof AudienceRoute
@@ -199,6 +214,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/earn': typeof EarnRoute
   '/earnings': typeof EarningsRoute
+  '/explore': typeof ExploreRoute
   '/fire': typeof FireRoute
   '/payment': typeof PaymentRoute
   '/privacy': typeof PrivacyRoute
@@ -218,6 +234,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/admin': typeof AdminRoute
   '/apply': typeof ApplyRoute
   '/audience': typeof AudienceRoute
@@ -227,6 +244,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/earn': typeof EarnRoute
   '/earnings': typeof EarningsRoute
+  '/explore': typeof ExploreRoute
   '/fire': typeof FireRoute
   '/payment': typeof PaymentRoute
   '/privacy': typeof PrivacyRoute
@@ -247,6 +265,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
     | '/admin'
     | '/apply'
     | '/audience'
@@ -256,6 +275,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/earn'
     | '/earnings'
+    | '/explore'
     | '/fire'
     | '/payment'
     | '/privacy'
@@ -274,6 +294,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
     | '/admin'
     | '/apply'
     | '/audience'
@@ -283,6 +304,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/earn'
     | '/earnings'
+    | '/explore'
     | '/fire'
     | '/payment'
     | '/privacy'
@@ -301,6 +323,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/account'
     | '/admin'
     | '/apply'
     | '/audience'
@@ -310,6 +333,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/earn'
     | '/earnings'
+    | '/explore'
     | '/fire'
     | '/payment'
     | '/privacy'
@@ -329,6 +353,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
   AdminRoute: typeof AdminRoute
   ApplyRoute: typeof ApplyRoute
   AudienceRoute: typeof AudienceRoute
@@ -338,6 +363,7 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   EarnRoute: typeof EarnRoute
   EarningsRoute: typeof EarningsRoute
+  ExploreRoute: typeof ExploreRoute
   FireRoute: typeof FireRoute
   PaymentRoute: typeof PaymentRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -362,6 +388,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -425,6 +458,13 @@ declare module '@tanstack/react-router' {
       path: '/earnings'
       fullPath: '/earnings'
       preLoaderRoute: typeof EarningsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/explore': {
+      id: '/explore'
+      path: '/explore'
+      fullPath: '/explore'
+      preLoaderRoute: typeof ExploreRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/fire': {
@@ -537,6 +577,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
   AdminRoute: AdminRoute,
   ApplyRoute: ApplyRoute,
   AudienceRoute: AudienceRoute,
@@ -546,6 +587,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   EarnRoute: EarnRoute,
   EarningsRoute: EarningsRoute,
+  ExploreRoute: ExploreRoute,
   FireRoute: FireRoute,
   PaymentRoute: PaymentRoute,
   PrivacyRoute: PrivacyRoute,

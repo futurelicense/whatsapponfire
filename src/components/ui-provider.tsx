@@ -1,9 +1,11 @@
+import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { UserError } from "@/lib/api";
 import { currentAccount, type Selection } from "@/lib/domain";
 import { getState } from "@/lib/store";
-import { AuthModal } from "./AuthModal";
+import { X } from "lucide-react";
+import { AuthModal, type AuthMode } from "./AuthModal";
 import { BriefModal } from "./BriefModal";
 
 interface Ui {
@@ -13,7 +15,7 @@ interface Ui {
   /** True while a change is being saved. */
   busy: boolean;
   /** Open sign-in, then continue with what the user was doing. */
-  signIn: (next?: () => void) => void;
+  signIn: (next?: () => void, mode?: AuthMode) => void;
   /** Start booking: sign in if needed, then fill in the brief. */
   book: (selection: Selection) => void;
 }
@@ -30,7 +32,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [auth, setAuth] = useState<{ next?: () => void } | null>(null);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [auth, setAuth] = useState<{ next?: () => void; mode: AuthMode } | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
 
   const toast = useCallback((message: string) => {
@@ -48,13 +51,14 @@ export function UiProvider({ children }: { children: ReactNode }) {
     if (running.current) return false;
     running.current = true;
     setBusy(true);
+    setErrorMessage("");
     try {
       await change();
       if (success) toast(success);
       return true;
     } catch (error) {
       if (!(error instanceof UserError)) console.error(error);
-      toast(error instanceof UserError ? error.message : "That didn’t save. Check your connection and try again.");
+      setErrorMessage(error instanceof UserError ? error.message : "That didn’t save. Check your connection and try again.");
       return false;
     } finally {
       running.current = false;
@@ -63,7 +67,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   }, [toast]);
 
   const ui = useMemo<Ui>(() => {
-    const signIn = (next?: () => void) => setAuth({ next });
+    const signIn = (next?: () => void, mode: AuthMode = "signin") => setAuth({ next, mode });
     return {
       toast, run, busy, signIn,
       book: (s) => (currentAccount(getState()) ? setSelection(s) : signIn(() => setSelection(s))),
@@ -73,10 +77,11 @@ export function UiProvider({ children }: { children: ReactNode }) {
   return (
     <UiContext.Provider value={ui}>
       {children}
-      {auth && <AuthModal onClose={() => setAuth(null)} onDone={() => { setAuth(null); auth.next?.(); }} />}
+      {auth && <AuthModal initialMode={auth.mode} onClose={() => setAuth(null)} onDone={() => { setAuth(null); auth.next?.(); }} />}
       {selection && (
         <BriefModal selection={selection} onClose={() => setSelection(null)} onAdded={() => { setSelection(null); void navigate({ to: "/checkout" }); }} />
       )}
+      {errorMessage && typeof document !== "undefined" && createPortal(<div className="app-error" role="alert"><p>{errorMessage}</p><button aria-label="Dismiss error" onClick={() => setErrorMessage("")}><X size={20} /></button></div>, document.querySelector("dialog[open]") ?? document.body)}
       <div ref={toastRef} className="toast" popover="manual" role="status" aria-live="polite" />
     </UiContext.Provider>
   );

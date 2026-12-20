@@ -7,7 +7,7 @@ import { useUi } from "./ui-provider";
 export function Loaded({ children }: { children: ReactNode }) {
   const status = useStore((s) => s.status);
   if (status === "ready") return <>{children}</>;
-  if (status === "loading") return <div className="card empty" role="status"><p>Loading…</p></div>;
+  if (status === "loading") return <div role="status" aria-label="Loading content" aria-busy="true" className="loading-cards">{[0, 1, 2].map((n) => <div className="skeleton-card" key={n} aria-hidden="true"><span className="skeleton-avatar" /><span className="skeleton-line" /><span className="skeleton-line short" /><span className="skeleton-line" /></div>)}</div>;
   return (
     <div className="card empty" role="alert">
       <h3>We couldn’t load this</h3>

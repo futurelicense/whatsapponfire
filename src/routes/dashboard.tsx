@@ -43,14 +43,14 @@ function Hub({ account }: { account: Account }) {
   const show = (order?: string) => void navigate({ search: { order }, resetScroll: false });
   return (
     <>
-      <p className="meta">Welcome back, {account.name}.</p>
+      <div className="hub-layout"><div className="hub-summary"><p className="meta">Welcome back, {account.name}.</p>
       <div className="grid four stats gap">
         <Stat label="Active campaigns" value={items.length - done.length} sub="Paid and in delivery" />
         <Stat label="Completed" value={done.length} sub="Delivered and approved" />
         <Stat label="Estimated views" value={count(items.reduce((a, i) => a + i.reach, 0))} sub="From booked WhatsApp Ads" />
         <Stat label="Total spend" value={money(items.reduce((a, i) => a + i.price, 0))} sub="Paid, less cancelled" />
       </div>
-      <div className="split gap">
+      </div><div className="split gap hub-insights">
         <div className="card">
           <h3>Spend by service</h3>
           <div className="bars" aria-hidden="true">{spend.map((k) => <div key={k.id} className="bar" style={{ height: `${(k.total / peak) * 100}%`, minHeight: k.total ? 5 : 0 }} />)}</div>
@@ -69,11 +69,11 @@ function Hub({ account }: { account: Account }) {
       </div>
       {campaigns.length > 0 && (
         <>
-          <SectionHead title="Repost campaigns" sub="Follow each prospect from click to sign-up to action." />
-          <CampaignTable campaigns={campaigns} />
+          <div className="hub-reposts"><SectionHead title="Repost campaigns" sub="Follow each prospect from click to sign-up to action." />
+          <CampaignTable campaigns={campaigns} /></div>
         </>
       )}
-      <SectionHead title="Campaign orders" sub="Status updates appear here as partners and admins act on them." />
+      <div className="hub-orders"><SectionHead title="Campaign orders" sub="Status updates appear here as partners and admins act on them." />
       <DataTable
         head={["Campaign", "Reference", "Placed", "Amount", "Status", "Details"]}
         empty="No orders yet. Book your first campaign above."
@@ -82,7 +82,7 @@ function Hub({ account }: { account: Account }) {
           cells: [o.items.map((i) => i.title).join(", "), o.id, date(o.createdAt), money(orderTotal(o)), <StatusChip status={orderStatus(o)} />, <button className="textbtn" onClick={() => show(o.id)} aria-label={`View order ${o.id}`}>View order</button>],
         }))}
       />
-      {open && <OrderModal order={open} onClose={() => show()} />}
+      </div></div>{open && <OrderModal order={open} onClose={() => show()} />}
     </>
   );
 }
@@ -93,7 +93,7 @@ function OrderModal({ order, onClose }: { order: Order; onClose: () => void }) {
   const campaign = useStore((s) => s.campaigns.find((c) => c.orderId === order.id));
   const unpaid = !order.paidAt && order.items.some((i) => i.status === "Awaiting payment");
   return (
-    <Modal label={`Order ${order.id}`} onClose={onClose}>
+    <Modal presentation="page" label={`Order ${order.id}`} onClose={onClose}>
       <div className="eyebrow">Order</div>
       <h2 className="rowvalue" style={{ textAlign: "left", maxWidth: "none", fontSize: 26 }}>{order.id}</h2>
       <p>{order.business} · {date(order.createdAt)} · {order.paidAt ? `Paid ${date(order.paidAt)}` : "Not paid"}</p>

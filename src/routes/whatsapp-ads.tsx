@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { InfluencerCard } from "@/components/cards";
+import { MarketplaceFilters } from "@/components/MarketplaceFilters";
 import { Loaded } from "@/components/RequireAccount";
 import { PageHead, pageTitle, Segmented, SelectField } from "@/components/ui";
 import { FORMATS, type FormatId } from "@/lib/catalog";
@@ -26,18 +27,17 @@ function WhatsAppAds() {
   const set = (patch: Search) => void navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true, resetScroll: false });
   const choices = (values: string[]) => ["All", ...new Set(values)];
   return (
-    <>
-      <PageHead tag="WhatsApp Ads" title="Reach more people.">Choose a WhatsApp Influencer based on their contact base, audience niche, location and average WhatsApp Status viewership.</PageHead>
-      <div className="card">
+    <div className="marketplace-page">
+      <PageHead tag="WhatsApp Ads" title="Reach more people.">Find your audience by location, niche and average Status views.</PageHead>
+      <div className="card format-card">
         <h3>Select an ad format</h3>
         <Segmented label="Ad format" options={FORMATS} value={format} onChange={(id) => set({ format: id })} />
         <p className="meta">One 24-hour Status placement. Prices below are each influencer’s rate for the format you choose.</p>
       </div>
-      <div className="toolbar">
+      <MarketplaceFilters count={list.length} active={[city, niche].filter((x) => x !== "All")} reset={() => set({ city: undefined, niche: undefined })}>
         <SelectField label="Location" options={choices([...all.map((p) => p.city), ...(city === "All" ? [] : [city])])} value={city} onChange={(v) => set({ city: v === "All" ? undefined : v })} />
         <SelectField label="Audience niche" options={choices([...all.map((p) => p.niche), ...(niche === "All" ? [] : [niche])])} value={niche} onChange={(v) => set({ niche: v === "All" ? undefined : v })} />
-        <span className="meta" role="status">{list.length} matching influencer{list.length === 1 ? "" : "s"}</span>
-      </div>
+      </MarketplaceFilters>
       <Loaded>{list.length ? (
         <div className="grid">{list.map((p) => <InfluencerCard key={p.id} p={p} format={format} />)}</div>
       ) : (
@@ -47,6 +47,6 @@ function WhatsAppAds() {
           <div className="actions centered"><button className="button outline" onClick={() => set({ city: undefined, niche: undefined })}>Reset filters</button></div>
         </div>
       )}</Loaded>
-    </>
+    </div>
   );
 }

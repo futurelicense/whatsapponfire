@@ -1,8 +1,9 @@
 import { Link, useLoaderData, useLocation, useNavigate } from "@tanstack/react-router";
 import {
-  ChartColumn, Clapperboard, Download, Flame, Handshake, House, Megaphone, Menu, Repeat2, Share2, MessagesSquare, Settings, Trophy, ShieldCheck, ShoppingCart, Target, Users, Wallet, X,
+  ArrowLeft, Compass, UserRound, ChartColumn, Clapperboard, Download, Flame, Handshake, House, Megaphone, Menu, Repeat2, Share2, MessagesSquare, Settings, Trophy, ShieldCheck, ShoppingCart, Target, Users, Wallet, X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { APP_TABS, APP_TITLES, appTab } from "@/lib/navigation";
 import { BRAND } from "@/lib/catalog";
 import { setAgeConfirmed, useAgeConfirmed } from "@/lib/age";
 import { currentAccount, isAdmin, myCart, unseenMentions } from "@/lib/domain";
@@ -68,21 +69,63 @@ export function Shell({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
   const [profile, setProfile] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const activeTab = appTab(path);
+  const title = APP_TITLES[path] ?? (path.startsWith("/campaign/") ? "Campaign results" : "OnFire");
+  const rootTab = APP_TABS.some((t) => t.to === path);
+  const tabIcons = { home: House, explore: Compass, earn: Flame, chat: MessagesSquare, account: UserRound };
+  function back() {
+    // Direct links get a predictable parent, rather than leaving the app.
+    if (window.history.state?.__TSR_index > 0) window.history.back();
+    else void navigate({ to: APP_TABS.find((t) => t.id === activeTab)?.to ?? "/" });
+  }
   const confirmed = useAgeConfirmed(), gated = confirmed === false;
   const installable = useInstall();
   const [howTo, setHowTo] = useState(false);
   const badge: Partial<Record<string, number>> = { "/chat": tags, "/checkout": cartCount };
 
   useEffect(startServiceWorker, []);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    let restingHeight = window.innerHeight;
+    const update = () => {
+      const height = viewport?.height ?? window.innerHeight;
+      const focused = document.activeElement;
+      const editing = focused instanceof HTMLElement && focused.matches("input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable=true]");
+      if (!editing) restingHeight = window.innerHeight;
+      document.documentElement.style.setProperty("--app-viewport-height", `${height}px`);
+      document.documentElement.style.setProperty("--app-viewport-top", `${viewport?.offsetTop ?? 0}px`);
+      document.documentElement.dataset.keyboard = String(editing && restingHeight - height > 100);
+    };
+    update();
+    viewport?.addEventListener("resize", update);
+    viewport?.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    document.addEventListener("focusin", update);
+    document.addEventListener("focusout", update);
+    return () => {
+      viewport?.removeEventListener("resize", update); viewport?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update); document.removeEventListener("focusin", update); document.removeEventListener("focusout", update);
+      delete document.documentElement.dataset.keyboard;
+    };
+  }, []);
   useEffect(() => { if (confirmed) void countVisitor(); }, [confirmed]);
 
   useEffect(() => setDrawer(false), [path]);
   useEffect(() => {
     if (!drawer) return;
     closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(false);
+    document.documentElement.classList.add("drawer-open");
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawer(false);
+      if (e.key !== "Tab") return;
+      const controls = [...document.querySelectorAll<HTMLElement>("#drawer a, #drawer button")].filter((el) => !el.hasAttribute("disabled"));
+      const first = controls[0], last = controls.at(-1);
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+    };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => { document.removeEventListener("keydown", onKey); document.documentElement.classList.remove("drawer-open"); menuRef.current?.focus(); };
   }, [drawer]);
 
   useEffect(() => { if (recovering) void navigate({ to: "/reset" }); }, [recovering, navigate]);
@@ -104,11 +147,12 @@ export function Shell({ children }: { children: ReactNode }) {
     return <main id="main" className="landing">{children}<footer><small>Powered by <Link className="green" to="/">{BRAND.full}</Link> · <Link to="/privacy">Privacy</Link></small></footer></main>;
   return (
     <>
-      <div inert={gated}>
+      <div inert={gated} className={`app-shell${path === "/chat" ? " chat-route" : ""}`}>
         <a className="skip-link" href="#main">Skip to content</a>
         <header>
           <div className="navwrap">
-            <Brand tagline />
+            <div className={path === "/" ? "" : "desktop-only"}><Brand tagline /></div>
+            {path !== "/" && <div className="mobile-heading">{!rootTab && <button className="header-back" aria-label="Go back" onClick={back}><ArrowLeft size={22} /></button>}<strong>{title}</strong></div>}
             <nav aria-label="Main navigation">
               {NAV.map((l) => <Link key={l.to} to={l.to} activeProps={{ className: "active" }}>{l.label}{l.to === "/chat" && tags > 0 && ` (${tags})`}</Link>)}
             </nav>
@@ -116,7 +160,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <Link to="/earn" className="earnlink">Earn with us</Link>
               <button className="button small outline" onClick={() => (account ? setProfile(true) : signIn())}>{account ? account.name.split(" ")[0] : "Sign in"}</button>
               <Link className="cartbtn" to="/checkout" aria-label={`View cart, ${cartCount} item${cartCount === 1 ? "" : "s"}`}><ShoppingCart size={17} /> {cartCount}</Link>
-              <button className="menu" aria-label="Open menu" aria-controls="drawer" aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={19} /></button>
+              <button ref={menuRef} className="menu" aria-label="Open menu" aria-controls="drawer" aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={19} /></button>
             </div>
           </div>
         </header>
@@ -164,6 +208,11 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <small>© 2026 {BRAND.full}{support && ` · Support: ${support}`}</small>
         </footer>
+        <nav className="bottom-nav" aria-label="App navigation">
+          {APP_TABS.map((tab) => { const Icon = tabIcons[tab.id], selected = tab.id === activeTab; return <Link key={tab.id} to={tab.to} className={selected ? "active" : ""} aria-current={selected ? "page" : undefined} activeProps={{}}>
+            <span className="tab-icon"><Icon size={22} strokeWidth={selected ? 2.4 : 1.8} aria-hidden="true" />{tab.id === "chat" && tags > 0 && <b className="tab-badge" aria-label={`${tags} unread mentions`}>{tags > 99 ? "99+" : tags}</b>}</span><span>{tab.label}</span>
+          </Link>; })}
+        </nav>
 
         {howTo && (
           <Modal label="Install the app" onClose={() => setHowTo(false)}>
