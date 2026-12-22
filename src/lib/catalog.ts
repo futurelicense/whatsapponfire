@@ -1,4 +1,4 @@
-export const BRAND = { first: "WhatsApp", second: "OnFire", full: "WhatsAppOnFire" };
+export const BRAND = { first: "WhatsApp", second: "OnFire", full: "WhatsAppOnFire", group: "https://chat.whatsapp.com/E4SyGyasuY0JDFoKXkn3oy" };
 
 export const NICHES = [
   "Agriculture", "Art & design", "Automobiles", "Beauty & lifestyle", "Business & tech", "Comedy & entertainment", "Education & careers", "Events & weddings",

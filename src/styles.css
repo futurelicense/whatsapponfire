@@ -1548,3 +1548,11 @@ input[type="file"] { padding: 10px; }
 input[type="file"]::file-selector-button { font: inherit; margin-right: 12px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 9px; background: #28422a; color: var(--text); cursor: pointer; }
 .filelink { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow-wrap: anywhere; text-align: left; white-space: normal; }
 .questdone { display: grid; gap: 14px; justify-items: start; margin-top: 22px; }
+
+/* Join-the-group button, always in the bottom right corner */
+.group-fab { position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 11; display: inline-flex; align-items: center; gap: 9px; padding: 12px 18px 12px 14px; border-radius: 999px; background: #25d366; color: #062b14; font-weight: 700; font-size: 15px; text-decoration: none; box-shadow: 0 8px 26px #0007, 0 0 0 1px #ffffff22 inset; transition: transform .15s, box-shadow .15s; }
+.group-fab:hover { transform: translateY(-2px); box-shadow: 0 12px 30px #0009; }
+.group-fab:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+.group-fab .fab-short { display: none; }
+@media print { .group-fab { display: none; } }
+footer { padding-bottom: 84px; }

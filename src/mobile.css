@@ -244,3 +244,10 @@ html.drawer-open { overflow: hidden; }
   .chat-route .chat-main { position: relative; }
   .chat-route .new-messages { position: absolute; bottom: 105px; z-index: 2; }
 }
+
+/* Sits just above the bottom tabs on phones, as a round button */
+@media (max-width: 700px) {
+  .group-fab { bottom: calc(var(--tab-height) + env(safe-area-inset-bottom) + 14px); right: max(14px, env(safe-area-inset-right)); padding: 11px 15px 11px 12px; gap: 7px; font-size: 14px; }
+  .group-fab .fab-long { display: none; }
+  .group-fab .fab-short { display: inline; }
+}

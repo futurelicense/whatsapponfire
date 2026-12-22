@@ -1,6 +1,6 @@
 import { Link, useLoaderData, useLocation, useNavigate } from "@tanstack/react-router";
 import {
-  ArrowLeft, Compass, UserRound, ChartColumn, Clapperboard, Download, Flame, Handshake, House, Megaphone, Menu, Repeat2, Share2, MessagesSquare, Settings, Trophy, ShieldCheck, ShoppingCart, Target, Users, Wallet, X,
+  ArrowLeft, Compass, UserRound, ChartColumn, Clapperboard, Download, Flame, Handshake, House, Megaphone, Menu, MessageCircle, Repeat2, Share2, MessagesSquare, Settings, Trophy, ShieldCheck, ShoppingCart, Target, Users, Wallet, X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { APP_TABS, APP_TITLES, appTab } from "@/lib/navigation";
@@ -208,6 +208,9 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <small>© 2026 {BRAND.full}{support && ` · Support: ${support}`}</small>
         </footer>
+        {path !== "/chat" && <a className="group-fab" href={BRAND.group} target="_blank" rel="noopener noreferrer" aria-label={`Join the ${BRAND.full} WhatsApp group (opens WhatsApp)`}>
+          <MessageCircle size={22} aria-hidden="true" /><span className="fab-long">Join the {BRAND.full} group</span><span className="fab-short">Join group</span>
+        </a>}
         <nav className="bottom-nav" aria-label="App navigation">
           {APP_TABS.map((tab) => { const Icon = tabIcons[tab.id], selected = tab.id === activeTab; return <Link key={tab.id} to={tab.to} className={selected ? "active" : ""} aria-current={selected ? "page" : undefined} activeProps={{}}>
             <span className="tab-icon"><Icon size={22} strokeWidth={selected ? 2.4 : 1.8} aria-hidden="true" />{tab.id === "chat" && tags > 0 && <b className="tab-badge" aria-label={`${tags} unread mentions`}>{tags > 99 ? "99+" : tags}</b>}</span><span>{tab.label}</span>
